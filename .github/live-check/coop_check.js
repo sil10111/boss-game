@@ -7,7 +7,7 @@ const BROKERS = ['wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.emqx.io:8084
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(p, fn, arg, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await p.evaluate(fn, arg)) return true; } catch (e) {} await sleep(300); } return false; }
 (async () => {
-  const browser = await chromium.launch(); let pass = true;
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] }); let pass = true;
   for (const B of BROKERS) {
     const tag = 'ci-' + Math.random().toString(36).slice(2, 8), code = String(100000 + Math.floor(Math.random() * 899999));
     console.log('== broker', B, 'tag', tag, 'room', code);
@@ -24,7 +24,10 @@ async function waitFor(p, fn, arg, ms) { const t0 = Date.now(); while (Date.now(
     r.both = await waitFor(A, () => window.Coop.status().members.length === 2, null, 15000) && await waitFor(P, () => window.Coop.status().members.length === 2, null, 15000);
     await A.evaluate(() => window.Coop.setCfg({ map: 'sakura', lvl: 1, nm: 0, md: 'coop' }));
     r.cfg = await waitFor(P, () => { const c = window.Coop.status().cfg; return c && c.map === 'sakura' && c.lvl === 1; }, null, 10000);
+    const relayRtt = await P.evaluate(() => window.Coop.status().rtt);
+    r.p2p = await waitFor(P, () => window.Coop.status().path === 'p2p', null, 20000);
     await P.evaluate(() => window.Coop.setReady(true)); await sleep(2500);
+    const net = { relayRtt, p2pRtt: await P.evaluate(() => window.Coop.status().rtt), brokerRtt: [await A.evaluate(() => window.Coop.status().brt), await P.evaluate(() => window.Coop.status().brt)], peers: await A.evaluate(() => window.Coop.status().peers) };
     const rtt = [await A.evaluate(() => window.Coop.status().rtt), await P.evaluate(() => window.Coop.status().rtt)];
     await A.evaluate(() => window.Coop.start());
     r.fight = await waitFor(P, () => window.__game && window.__game.G.mode === 'fight', null, 15000) && await waitFor(A, () => window.__game.G.mode === 'fight', null, 5000);
@@ -58,9 +61,14 @@ async function waitFor(p, fn, arg, ms) { const t0 = Date.now(); while (Date.now(
     await A.evaluate(() => window.Coop.leave()); await P.evaluate(() => window.Coop.leave());
     await sleep(1500); c.end();
     const ok = Object.values(r).every(Boolean); if (!ok) pass = false;
-    console.log(B, ok ? 'OK' : 'FAIL', JSON.stringify(r), 'rtt(ms)', JSON.stringify(rtt), 'snapshot bytes', sA.fight && sA.fight.worldBytes, 'boss hp', hp[0], '=', base, '×2');
+    console.log(B, ok ? 'OK' : 'FAIL', JSON.stringify(r), 'rtt(ms)', JSON.stringify(rtt), 'snapshot bytes', sA.fight && sA.fight.worldBytes, 'boss hp', hp[0], '=', base, '×2', 'net', JSON.stringify(net), 'snaps', sB.fight && sB.fight.snapN, 'viaDC', sB.fight && sB.fight.snapD, 'gap', sB.fight && sB.fight.gapAvg);
     await A.context().close(); await P.context().close();
   }
+  // 两台服务器是否互通（不互通 → 同一房间的人必须连同一台）
+  { const t = 'sjdm/cooptest/xb-' + Math.random().toString(36).slice(2, 8); const a = mqtt.connect(BROKERS[0], { connectTimeout: 15000 }), b = mqtt.connect(BROKERS[1], { connectTimeout: 15000 }); let got = false;
+    await Promise.all([new Promise(res => { a.on('connect', res); setTimeout(res, 15000); }), new Promise(res => { b.on('connect', res); setTimeout(res, 15000); })]);
+    b.on('message', () => { got = true; }); b.subscribe(t); await sleep(1500); for (let i = 0; i < 5; i++) { a.publish(t, 'x'); await sleep(400); } await sleep(3000);
+    console.log('cross-broker (cn → global) delivery:', got ? 'SHARED' : 'NOT shared'); a.end(); b.end(); }
   await browser.close();
   console.log(pass ? 'COOP LIVE CHECK PASS' : 'COOP LIVE CHECK FAIL'); process.exit(pass ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(2); });

@@ -1041,6 +1041,46 @@ global.CYBER_TIER = TIER;
 </script>
 <script>
 /**
+ * 三境弹幕 · 古战场地图「烽燧古原」/ Boss「烽骑·赤翎」数值层（ES2017 · 无模块，浏览器与 node 都可载入）
+ * 载入顺序：balance_new.js 之后（它包装的 getBossParams 会按 NC_TIER 乘血量）。
+ *
+ * 高阶倍率 tier 1.3（霓虹矩阵 1.5 / 霜魄冰渊 1.4 / 熔岩谷·蛊林 1.3；旧三图 1.0）——「稍稍降低」：
+ *   Boss 血量 ×1.3、弹幕密度 ×1.3（间隔 ÷1.3）、弹速 ×1.3^0.75 ≈ ×1.22、闸门目标血量 ×1.3、
+ *   场地机制（冲锋道 / 箭雨 / 急鼓 / 燎原火）频率 ×1.3^0.5。全部叠乘在共享难度参数（含噩梦 I/II/III）之上。
+ * 详见 design/steppe_map.md。
+ */
+(function (global) {
+'use strict';
+var TIER = 1.3;
+var T = global.NC_TIER || (global.NC_TIER = {});
+var S = global.NC_HP_SHARE || (global.NC_HP_SHARE = {});
+var M = global.NC_MAP_TIER || (global.NC_MAP_TIER = {});
+T.khan = TIER; S.khan = 1; M.steppe = TIER;
+if (global.BOSS_BALANCE) {
+  /* 狂暴基准 130 秒（霜魄 125 / 机魂 115），硬直 3.3 秒，Boss 一直在跑 → 可输出时间系数 0.86 */
+  global.BOSS_BALANCE.khan = { id: 'khan', name: '烽骑·赤翎', stun: 3.3, weakMult: 1.7, normalWeakMult: 1.2, enrage: 130, availability: 0.86 };
+}
+/* balance_new.js 未载入（测试 / 降级）时自己包一层血量倍率 */
+var _gbp = global.getBossParams;
+if (typeof _gbp === 'function' && !_gbp._nc && !_gbp._wr) {
+  var w = function (bossId) {
+    var r = _gbp.apply(this, arguments);
+    if (bossId !== 'khan' || !r) return r;
+    r.maxHp = Math.round(r.maxHp * TIER);
+    var fr = (global.BASE_RULES && global.BASE_RULES.stunThresholds) || [2 / 3, 1 / 3];
+    r.thresholds = fr.map(function (f) { return Math.round(r.maxHp * f); });
+    r.tier = TIER; r.hpShare = 1;
+    return r;
+  };
+  w._wr = true;
+  global.getBossParams = w;
+}
+global.STEPPE_TIER = TIER;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/**
  * 三境弹幕 · 排行榜（每张地图 × 每个难度一个榜，按通关用时排名）
  * ES2017 · 无模块。依赖 code/telemetry.js 里的 window.TMCore（极简 MQTT 客户端 + 服务器列表）。
  *
@@ -1070,8 +1110,8 @@ if (TESTTAG && /^[a-z0-9-]{1,24}$/.test(TESTTAG)) LBNS = 'sjdm/lbtest/' + TESTTA
 var SALT = 'sj-lb-1|';
 var DIFFS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'n1', 'n2', 'n3'];
 var SUBN = { heal: '治疗', shield: '护盾', phase: '虚化', blink: '闪现', charge: '充能', disrupt: '干扰', weaken: '弱化', sprint: '疾风', berserk: '狂暴' };
-var BOSSES = { sakura: ['lantern'], tide: ['ray'], ember: ['eclipse'], lava: ['inferno', 'lavavalley'], venom: ['extra1'], frost: ['extra2'], cyber: ['omega'] };
-var MAPN = { sakura: '残月樱川', tide: '深海祭坛', ember: '熔核星殿', lava: '熔岩谷', venom: '翠蚀蛊林', frost: '霜魄冰渊', cyber: '霓虹矩阵' };
+var BOSSES = { sakura: ['lantern'], tide: ['ray'], ember: ['eclipse'], lava: ['inferno', 'lavavalley'], venom: ['extra1'], frost: ['extra2'], cyber: ['omega'], steppe: ['khan'] };
+var MAPN = { sakura: '残月樱川', tide: '深海祭坛', ember: '熔核星殿', lava: '熔岩谷', venom: '翠蚀蛊林', frost: '霜魄冰渊', cyber: '霓虹矩阵', steppe: '烽燧古原' };
 var DPS_CAP = 300;      /* 伤害倍率 1 时的理论 DPS 上限（模拟器完美玩家约 80，加强后 ≤ 130，留足余量） */
 var FIXED_PER_BOSS = 8; /* 每只 Boss 至少的固定耗时（入场 / 硬直 / 闸门），秒 */
 
@@ -1214,7 +1254,7 @@ function $(id) { return document.getElementById(id); }
 function mapsList() {
   var B = window.BACKGROUND_MAPS, out = [], i;
   if (B && B.length) for (i = 0; i < B.length; i++) out.push({ id: B[i].id, name: B[i].name || MAPN[B[i].id] || B[i].id, hi: !!B[i].tier });
-  else for (var k in MAPN) out.push({ id: k, name: MAPN[k], hi: /lava|venom|frost|cyber/.test(k) });
+  else for (var k in MAPN) out.push({ id: k, name: MAPN[k], hi: /lava|venom|frost|cyber|steppe/.test(k) });
   return out;
 }
 function mapName(id) { var l = mapsList(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name; return MAPN[id] || id; }
