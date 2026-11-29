@@ -70,7 +70,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .mcard .df{display:inline-block;margin-left:10px;font-size:14px;padding:2px 10px;border-radius:10px;vertical-align:middle;background:#5a4a80;}
 .mcard .boss{margin-top:10px;font-size:19px;color:#ffd9a0;font-weight:700;}
 .mcard p{margin-top:8px;font-size:15px;color:#cfc6e2;line-height:1.55;}
-/* 6 角色 / 6 地图（新内容） */
+/* 扩充后的角色和地图列表 */
 #chars .cards.six{gap:12px;}
 .cards.six .ccard{width:172px;}
 .cards.six .ccard canvas{left:-17px;}
@@ -80,6 +80,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .cards.seven .ccard canvas{left:-27px;}
 .cards.seven .ccard .nm{font-size:19px;}
 .cards.seven .ccard .st{font-size:12px;padding:0 4px;}
+#chars .cards.eight{gap:8px;}
+.cards.eight .ccard{width:130px;}
+.cards.eight .ccard canvas{left:-38px;}
+.cards.eight .ccard .bars{left:10px;right:10px;}
 #maps .cards.many{flex-wrap:wrap;gap:12px 18px;top:106px;align-content:flex-start;}
 .cards.many .mcard{height:304px;}
 .cards.many .mcard canvas{height:150px;}
@@ -102,6 +106,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .ui-phone .cards.many .mcard p{font-size:17px;max-height:none;line-height:1.5;margin-top:8px;}
 .ui-phone .cards.many .mcard p + p{display:block;}
 .ui-phone .mcard .tier{font-size:15px;padding:2px 10px;}
+.ui-phone #chars .cards.six{justify-content:flex-start;}
 .ui-phone .cards.six .ccard{width:206px;}
 .ui-phone .cards.six .ccard canvas{left:0;}
 .ui-phone .cards.six .ccard .nm{font-size:24px;}
@@ -1898,7 +1903,8 @@ var _CHAR_ALIASES = {
   panyue: 'tank', '赤甲': 'tank',
   chrono: 'chrono', '时砂·暮': 'chrono', '时砂': 'chrono', '暮': 'chrono',
   time: 'chrono', mage: 'chrono', hourglass: 'chrono',
-  balanced: 'chrono', '星衡': 'chrono'
+  balanced: 'chrono', '星衡': 'chrono',
+  sakura: 'sakura', '高·桂琪': 'sakura'
 };
 
 var _BOSS_ALIASES = {
@@ -1958,7 +1964,7 @@ function getSpriteMeta(kind, id) {
   return null;
 }
 
-function getCharacterList() { return ['blade', 'sniper', 'drone', 'tank', 'chrono']; }
+function getCharacterList() { return ['blade', 'sniper', 'drone', 'tank', 'chrono', 'sakura']; }
 function getBossList() { return ['lantern', 'ray', 'eclipse']; }
 function getBossBulletList() {
   return ['spark', 'petal', 'golden_rain', 'droplet', 'bubble', 'tide_blade',
@@ -8880,7 +8886,7 @@ function pushBullet(bullets, b, player) {
   if (liveCount(bullets) >= MAX_BULLETS && !isProtected(b)) {
     if (!reclaim(bullets, 1)) return null;
   }
-  protectSpawn(b, player);
+  protectSpawn(b, player && (player.body || player));
   bullets.push(b);
   return b;
 }
@@ -12231,8 +12237,9 @@ function _updateWard(ctrl, e, dt, world) {
   e.fireCd -= dt;
   if (e.fireCd <= 0) {
     e.fireCd = ctrl.params.sparkInterval || 2.6;
-    var tx = world && world.player ? world.player.x : e.x;
-    var ty = world && world.player ? world.player.y : e.y + 200;
+    var target = world && (world.target || world.player);
+    var tx = target ? target.x : e.x;
+    var ty = target ? target.y : e.y + 200;
     var dx = tx - e.x;
     var dy = ty - e.y;
     var len = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -15582,6 +15589,124 @@ if (!wrapAudio() && typeof global.addEventListener === 'function') global.addEve
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
+
+<script data-src="code/character_sakura.js">
+/* 高·桂琪：樱花残影引走锁定，本体仍正常参与战斗和碰撞。 */
+(function (global) {
+'use strict';
+
+var SAKURA = {
+  id: 'sakura', name: '高·桂琪', title: '樱幕行者', style: '残影诱敌 · 擦弹回能',
+  speed: 315, hitboxRadius: 4, hp: 9,
+  palette: { primary: '#F796BD', secondary: '#FFF0F5', dark: '#3B203E', accent: '#FFDE95', glow: 'rgba(247,150,189,0.55)' },
+  normal: { name: '飞樱', type: 'sakura', fireRate: 5, damage: 4, desc: '每秒射出 5 枚花瓣，每枚 4 点基础伤害。' },
+  active: { name: '樱隐', cooldown: 12, duration: 2.5, desc: '隐身 2.5 秒，敌方锁定留在原地的樱花残影。仍能移动与攻击，但弹幕、碰撞和场地伤害照常。' },
+  passives: [{ name: '踏樱', desc: '擦弹获得的能量 ×1.2。' }],
+  ult: { name: '千樱雨', petals: 8, damage: 160, duration: 1.2, desc: '在 1.2 秒内向当前目标连续射出 8 枚花瓣，共 160 点基础伤害。' },
+  tips: '被点名时先留残影，再横移躲开原地弹幕。',
+  sim: { normalDps: 20, uptimeFactor: 1, pressureSens: 1, weakApply: 1, grazeMult: 1.2, hitMult: 1 }
+};
+var colors = SAKURA.palette, TAU = Math.PI * 2;
+global.CHARACTERS.push(SAKURA);
+global.SPRITE_META.characters.sakura = {
+  id: SAKURA.id, name: SAKURA.name, title: SAKURA.title, role: SAKURA.style, hitboxRadius: SAKURA.hitboxRadius,
+  bullet: 'sakura', colors: colors, skill: { id: 'veil', name: SAKURA.active.name }, ultimate: { id: 'petal_rain', name: SAKURA.ult.name }
+};
+
+function petal(ctx, x, y, size, angle, color) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(size, size);
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, 0.55);
+  ctx.bezierCurveTo(-0.65, 0.05, -0.75, -0.8, -0.23, -0.95);
+  ctx.lineTo(0, -0.68); ctx.lineTo(0.23, -0.95);
+  ctx.bezierCurveTo(0.75, -0.8, 0.65, 0.05, 0, 0.55);
+  ctx.fill(); ctx.restore();
+}
+function blossom(ctx, x, y, size, t) {
+  for (var i = 0; i < 5; i++) {
+    var a = t + i * TAU / 5;
+    petal(ctx, x + Math.sin(a) * size * 0.55, y - Math.cos(a) * size * 0.55, size, a, i % 2 ? colors.secondary : colors.primary);
+  }
+  ctx.fillStyle = colors.accent; ctx.beginPath(); ctx.arc(x, y, size * 0.22, 0, TAU); ctx.fill();
+}
+
+var drawChar = global.drawCharacter, drawBullet = global.drawPlayerBullet, drawUlt = global.drawUltimateEffect;
+global.drawCharacter = function (ctx, id, x, y, t, st) {
+  if (global.resolveCharacterId(id) !== SAKURA.id) return drawChar(ctx, id, x, y, t, st);
+  st = st || {};
+  ctx.save(); ctx.translate(x, y); ctx.scale(st.scale || 1, st.scale || 1);
+  ctx.globalAlpha *= (st.alpha == null ? 1 : st.alpha) * (st.veiled ? 0.25 : 1);
+  if (st.invuln) ctx.globalAlpha *= 0.55 + 0.45 * Math.abs(Math.sin(t * 18));
+  ctx.translate(0, -2 + Math.sin(t * (st.moving ? 10 : 4)) * 1.5);
+  /* 深紫长发、樱色羽织和五瓣发饰。 */
+  ctx.fillStyle = colors.dark; ctx.beginPath(); ctx.ellipse(0, -7, 13, 20, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = st.hurt ? '#FF708C' : colors.primary; ctx.beginPath(); ctx.moveTo(0, -12);
+  ctx.quadraticCurveTo(13, -6, 18, 15); ctx.quadraticCurveTo(0, 24, -18, 15);
+  ctx.quadraticCurveTo(-13, -6, 0, -12); ctx.fill();
+  ctx.strokeStyle = colors.secondary; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(-8, -7); ctx.lineTo(2, 7); ctx.lineTo(10, -7); ctx.moveTo(-12, 9); ctx.lineTo(12, 9); ctx.stroke();
+  ctx.fillStyle = '#FFDCCB'; ctx.beginPath(); ctx.ellipse(0, -14, 9.5, 9, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = colors.dark; ctx.beginPath(); ctx.ellipse(-1, -21, 10.5, 6, -0.16, 0, TAU); ctx.fill();
+  ctx.fillRect(-5, -15, 2, 3); ctx.fillRect(3, -15, 2, 3);
+  blossom(ctx, 9, -21, 5, 0);
+  petal(ctx, -22, 2 + 4 * Math.sin(t * 4), 5, -t * 1.4, colors.primary);
+  petal(ctx, 23, -4 + 5 * Math.cos(t * 3), 4, t * 1.7, colors.secondary);
+  ctx.restore();
+  if (!st.hideHitbox) global.drawHitbox(ctx, x, y, SAKURA.hitboxRadius, '#fff');
+};
+global.drawPlayerBullet = function (ctx, type, x, y, t, angle, st) {
+  if (type !== 'sakura' && type !== 'sakura_ult') return drawBullet(ctx, type, x, y, t, angle, st);
+  petal(ctx, x, y, (type === 'sakura_ult' ? 10 : 6) * (st && st.scale || 1), angle || 0, type === 'sakura_ult' ? colors.secondary : colors.primary);
+};
+global.drawUltimateEffect = function (ctx, id, x, y, t, p, st) {
+  if (id !== SAKURA.id) return drawUlt(ctx, id, x, y, t, p, st);
+  ctx.save(); ctx.globalAlpha *= 1 - p;
+  for (var i = 0; i < 8; i++) {
+    var a = i * TAU / 8 + p * 2, r = 25 + p * 65;
+    petal(ctx, x + Math.sin(a) * r, y - Math.cos(a) * r, 8, a, i % 2 ? colors.secondary : colors.primary);
+  }
+  ctx.restore();
+};
+
+global.CHAR_HOOKS.sakura = {
+  fire: function (api, a, dmgM) {
+    var P = api.F.P;
+    api.firePB(P.x, P.y - 10, a.x, a.y, 1060, SAKURA.normal.damage * dmgM, { r: 5 });
+  },
+  useSkill: function (api) {
+    var F = api.F, P = F.P;
+    P.decoy = { x: P.x, y: P.y, until: F.t + SAKURA.active.duration };
+    api.addText(P.x, P.y - 36, '樱隐', colors.secondary, 20, 0.65);
+    api.addFx('ring', P.x, P.y, { c: colors.primary, life: 0.45, r0: 10, r1: 58 });
+  },
+  useUlt: function (api) {
+    api.F.P.ult = { kind: SAKURA.id, t: 0, dur: SAKURA.ult.duration, fired: 0 };
+  },
+  updateUlt: function (api, dt, u) {
+    var F = api.F, P = F.P, U = SAKURA.ult;
+    var want = Math.min(U.petals, 1 + Math.floor(u.t * U.petals / u.dur));
+    while (u.fired < want) {
+      var x = P.x + (u.fired++ % 2 ? 14 : -14), y = P.y - 12, a = api.aimPoint(x, y);
+      api.firePB(x, y, a.x, a.y, 1160, U.damage / U.petals * (F.ps.damageMult || 1), { type: 'sakura_ult', r: 8 });
+    }
+  },
+  charState: function (api, st) { st.veiled = !!api.activeDecoy(); },
+  hudInfo: function (api) {
+    var v = api.activeDecoy();
+    return v ? '  樱隐 ' + (v.until - api.F.t).toFixed(1) + 's' : '';
+  },
+  drawOver: function (api, ctx, t) {
+    var v = api.activeDecoy();
+    if (!v) return;
+    ctx.save(); ctx.globalAlpha *= 0.75;
+    ctx.strokeStyle = colors.primary; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.arc(v.x, v.y, 23 + Math.sin(t * 7) * 3, 0, TAU); ctx.stroke();
+    blossom(ctx, v.x, v.y, 11, t * 1.2);
+    ctx.restore();
+  }
+};
+})(typeof window !== 'undefined' ? window : this);
+</script>
+
 <script data-src="code/patterns_new.js">
 /**
  * 三境弹幕 · 新 Boss 弹幕（炼狱炎兵 / 焚岩巨像 / 噬心蛊后 / 霜冠龙骸）
@@ -16234,7 +16359,7 @@ function update(c, dt, w) {
 }
 
 function updateEnts(c, dt, w, live) {
-  var i, e, pl = w && w.player, p = c.params;
+  var i, e, pl = w && w.player, target = w && (w.target || pl), p = c.params;
   for (i = 0; i < c.entities.length; i++) {
     e = c.entities[i];
     if (e.hurt > 0) e.hurt -= dt;
@@ -16247,9 +16372,9 @@ function updateEnts(c, dt, w, live) {
       e.k = k;
       if (live && e.alive && e.open) {
         e.fire -= dt;
-        if (e.fire <= 0 && pl && w.onSpawnBullet) {
+        if (e.fire <= 0 && target && w.onSpawnBullet) {
           e.fire = 0.75;
-          var a = Math.atan2(pl.y - e.y, pl.x - e.x), v = 165 * Math.pow(tierOf(c.bossId), 0.75);
+          var a = Math.atan2(target.y - e.y, target.x - e.x), v = 165 * Math.pow(tierOf(c.bossId), 0.75);
           w.onSpawnBullet({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, type: 'ember_bolt', r: 6, damage: 1, life: 5 });
         }
       }
@@ -16268,9 +16393,10 @@ function updateEnts(c, dt, w, live) {
         if (live) e.hatch -= dt;
         if (e.hatch <= 0) { e.brood = true; e.r = 18; e.hp = Math.max(1, Math.round(e.maxHp * 0.6)); e.maxHp = e.hp; }
       } else if (live && pl) {
-        var dx = pl.x - e.x, dy = pl.y - e.y, d = hyp(dx, dy) || 1, v2 = p.chaseSpeed * 1.25;
+        var dx = target.x - e.x, dy = target.y - e.y, d = hyp(dx, dy) || 1, v2 = p.chaseSpeed * 1.25;
+        var bodyDist = target === pl ? d : hyp(pl.x - e.x, pl.y - e.y);
         e.x += dx / d * v2 * dt; e.y += dy / d * v2 * dt;
-        if (d < e.r + (pl.radius || 4) + 6) {
+        if (bodyDist < e.r + (pl.radius || 4) + 6) {
           hitPlayer(c, w, 1, 'nc_wasp');
           e.brood = false; e.x = e.hx; e.y = e.hy; e.r = 22; e.hp = Math.round(p.unitHp * 0.7); e.maxHp = e.hp; e.hatch = p.hatch; e.hatchMax = p.hatch;
         }
@@ -16279,10 +16405,11 @@ function updateEnts(c, dt, w, live) {
       if (!e.alive) continue;
       if (e.delay > 0) { e.delay -= dt; continue; }
       if (live && pl) {
-        var wx = pl.x - e.x, wy = pl.y - e.y, wd = hyp(wx, wy) || 1, wv = p.chaseSpeed;
+        var wx = target.x - e.x, wy = target.y - e.y, wd = hyp(wx, wy) || 1, wv = p.chaseSpeed;
+        var contactDist = target === pl ? wd : hyp(pl.x - e.x, pl.y - e.y);
         e.ph += dt;
         e.x += (wx / wd * wv + Math.cos(e.ph * 2.3) * 30) * dt; e.y += (wy / wd * wv + Math.sin(e.ph * 1.7) * 20) * dt;
-        if (wd < e.r + (pl.radius || 4) + 4) {
+        if (contactDist < e.r + (pl.radius || 4) + 4) {
           hitPlayer(c, w, 1, 'nc_wraith');
           e.x = e.sx; e.y = e.sy; e.hp = e.maxHp; e.delay = 1.2;
         }
@@ -16510,11 +16637,11 @@ function updateErupt(dt) {
   var ph = F.R.phase, tier = tierOf('inferno');
   er.cd = [6.4, 5.4, 4.6][ph - 1] * (F.dp.boss.fireInterval || 1) / tier * (m === 'gate' ? 1.5 : 1) * rnd(0.9, 1.1);
   var cnt = Math.min(5, ph + 1 + (F.L >= 6 ? 1 : 0)), warn = Math.max(1.1, 1.7 * (F.dp.boss.telegraphMul || 1));
-  var placed = [];
+  var placed = [], target = API.enemyTarget();
   for (var c = 0; c < cnt; c++) {
     var x, y, r = rnd(70, 92), tries = 0;
     do {
-      if (c === 0) { x = clamp(P.x + rnd(-30, 30), 80, W - 80); y = clamp(P.y + rnd(-30, 30), 270, H - 60); }
+      if (c === 0) { x = clamp(target.x + rnd(-30, 30), 80, W - 80); y = clamp(target.y + rnd(-30, 30), 270, H - 60); }
       else { x = rnd(80, W - 80); y = rnd(270, H - 60); }
       tries++;
     } while (tries < 12 && placed.some(function (q) { return hyp(q.x - x, q.y - y) < q.r + r + 30; }));
@@ -16644,7 +16771,7 @@ function updateCrumble(dt) {
   for (i = 0; i < cr.tiles.length; i++) if (canBreak(i)) cand.push(i);
   if (!cand.length) return;
   var pick;
-  if (Math.random() < 0.45) { var pt = tileAt(P.x, P.y), best = 1e9; cand.forEach(function (j) { var cc = tileCenter(j), d = hyp(cc.x - P.x, cc.y - P.y) + (j === pt ? 60 : 0); if (d < best) { best = d; pick = j; } }); }
+  if (Math.random() < 0.45) { var target = API.enemyTarget(), pt = tileAt(target.x, target.y), best = 1e9; cand.forEach(function (j) { var cc = tileCenter(j), d = hyp(cc.x - target.x, cc.y - target.y) + (j === pt ? 60 : 0); if (d < best) { best = d; pick = j; } }); }
   else pick = cand[(Math.random() * cand.length) | 0];
   startWarn(pick, Math.max(1.8, 2.6 * (F.dp.boss.telegraphMul || 1)));
 }
@@ -18230,6 +18357,7 @@ function buildCharCards() {
   charCanvases = [];
   box.classList.toggle('six', L.length > 5);
   box.classList.toggle('seven', L.length > 6);
+  box.classList.toggle('eight', L.length > 7);
   for (i = 0; i < L.length; i++) {
     c = L[i];
     col = (c.palette && c.palette.primary) || '#fff';
@@ -18652,7 +18780,9 @@ var NC_API = {
   isStun: function (m) { return isStun(m); }, isGateMode: function (m) { return isGateMode(m); }, mechInvuln: function (m) { return mechInvuln(m); },
   callDraw: function (n, a) { return callDraw(n, a); }, damageMult: function () { return damageMult(); }, addEnergy: function (v, r) { addEnergy(v, r); },
   spawnBullet: function (b) { spawnMechBullet(b); }, switchBoss: function (id) { switchBoss(id); }, endFight: function (w) { endFight(w); },
-  playerProxy: function () { return playerProxy(); }
+  playerProxy: function () { return playerProxy(); },
+  activeDecoy: function () { return activeDecoy(); },
+  enemyTarget: function () { return enemyTarget(); }
 };
 function CH(k) { var h = F ? HOOKT('CHAR_HOOKS', F.C.id) : null; return h && h[k] ? h[k] : null; }
 function STH(k) { var h = F ? HOOKT('STAGE_HOOKS', G.mapId) : null; return h && h[k] ? h[k] : null; }
@@ -18733,7 +18863,7 @@ function tlMul(extra) {
   return { speedMul: sm, intervalMul: im * (extra || 1), telegraphMul: tm };
 }
 function runTimeline(dt, light) {
-  var R = F.R, boss = F.boss, pl = playerProxy();
+  var R = F.R, boss = F.boss, pl = enemyTarget();
   var bossObj = boss;
   bossObj.hp = F.mech.hp; bossObj.maxHp = F.maxHp; bossObj.phase = R.phase;
   R.phaseT += dt;
@@ -18838,6 +18968,16 @@ function playerProxy() {
   pp.x = P.x; pp.y = P.y; pp.radius = P.r; pp.hp = P.hp;
   pp.invuln = (P.invuln > 0 || GOD || F.timeStop > 0) ? 1 : 0;
   return pp;
+}
+function activeDecoy() {
+  var v = F.P.decoy;
+  return v && F.t < v.until ? v : null;
+}
+function enemyTarget() {
+  var v = activeDecoy(), body = playerProxy();
+  if (!v) return body;
+  v.body = body; /* 瞄准用残影；近身生成保护仍看本体。 */
+  return v;
 }
 
 /* ---------- 文字与特效 ---------- */
@@ -19308,8 +19448,8 @@ function scheduleFieldAction() {
   }
   lead = Math.max(lead, 1.0);
   FA.lastId = spec.id;
-  var P = F.P;
-  FA.cur = { spec: spec, warn: lead, t: 0, x: P.x, y: P.y, dir: Math.random() < 0.5 ? -1 : 1, hit: false,
+  var target = enemyTarget();
+  FA.cur = { spec: spec, warn: lead, t: 0, x: target.x, y: target.y, dir: Math.random() < 0.5 ? -1 : 1, hit: false,
     cx: F.boss.x, cy: F.boss.y + 40, gap: rnd(0, Math.PI * 2) };
   FA.cd = rnd(15, 25) * (F.dp.boss.fireInterval || 1);
   addText(W / 2, H * 0.36, spec.name, '#ffe9c0', 26, 1.0);
@@ -19415,7 +19555,7 @@ function updateFight(dt) {
   if (F.endT > 0) {
     F.endT -= dt;
     if (F.win) { F.boss.alpha = clamp(F.endT / 2.2, 0, 1); F.boss.scale = (F.boss.baseScale || 1) * (0.6 + 0.4 * F.boss.alpha); }
-    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, playerProxy(), BWORLD); else MINI.update(dt, F.EB);
+    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, enemyTarget(), BWORLD); else MINI.update(dt, F.EB);
     updateFx(dt);
     if (F.endT <= 0) showResult(F.win);
     return;
@@ -19427,7 +19567,7 @@ function updateFight(dt) {
     if (F.flashW > 0) F.flashW -= dt;
     var trh = STH('updateTransition');
     if (trh) trh(NC_API, dt); else F.transition = false;
-    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, playerProxy(), BWORLD);
+    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, enemyTarget(), BWORLD);
     updateFx(dt);
     return;
   }
@@ -19455,7 +19595,7 @@ function updateFight(dt) {
   var combat = mech.mode === 'combat', gate = isGateMode(mech);
   if (F.timeStop <= 0) {
     mechTick(mech, dt, { width: W, height: H, t: F.t,
-      player: { x: P.x, y: P.y, radius: P.r, invuln: P.invuln > 0 || GOD },
+      player: { x: P.x, y: P.y, radius: P.r, invuln: P.invuln > 0 || GOD }, target: activeDecoy(),
       boss: { x: F.boss.x, y: F.boss.y },
       onPlayerHit: function (d) { hurtPlayer(d, 'mech'); },
       onHealBoss: function () {},
@@ -19514,9 +19654,8 @@ function updateFight(dt) {
   }
 
   /* 敌弹 */
-  var pp = playerProxy();
   if (F.timeStop <= 0 && F.frozen <= 0) {
-    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, pp, BWORLD); else MINI.update(dt, F.EB);
+    if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, enemyTarget(), BWORLD); else MINI.update(dt, F.EB);
   } else if (F.frozen > 0) {
     for (i = 0; i < F.EB.length; i++) { b = F.EB[i]; if (b.fading) { b.fadeT += dt; b.alpha = 1 - b.fadeT / (b.fadeDur || 0.3); if (b.fadeT >= (b.fadeDur || 0.3)) b.dead = true; } }
     if (has('compactBullets')) window.compactBullets(F.EB);
@@ -19534,9 +19673,9 @@ function updateFight(dt) {
       }
     }
   }
-  /* 被弹 */
+  /* 被弹：始终用本体，不用敌方瞄准点。 */
   if (F.timeStop <= 0) {
-    pp = playerProxy();
+    var pp = playerProxy();
     var hit = has('hitTestPlayer') ? window.hitTestPlayer(pp, F.EB) : MINI.hit(pp, F.EB);
     if (hit) {
       var srcB = hit.source, oph = STH('onPlayerHit');
@@ -19879,7 +20018,8 @@ function renderFight(ctx, t) {
   if (under) drawEnemyBullets(ctx, t, true);
   /* Boss */
   var bst = sstate();
-  bst.phase = F.R.phase; bst.stun = isStun(mech); bst.hurt = F.boss.hurt > 0; bst.playerX = P.x; bst.playerY = P.y;
+  var look = activeDecoy() || P;
+  bst.phase = F.R.phase; bst.stun = isStun(mech); bst.hurt = F.boss.hurt > 0; bst.playerX = look.x; bst.playerY = look.y;
   bst.berserk = F.enraged; bst.alpha = F.boss.alpha; bst.scale = F.boss.scale; bst.flash = 0.45;
   callDraw('drawBoss', [ctx, F.bossId, F.boss.x, F.boss.y, F.timeStop > 0 ? F._stopT || (F._stopT = t) : t, bst]);
   if (F.timeStop <= 0) F._stopT = 0;
