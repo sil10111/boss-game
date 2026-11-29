@@ -4,7 +4,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>window.BUILD_VERSION="v1129-1801";</script>
+<script>window.BUILD_VERSION="v1129-1819";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -71,10 +71,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .mcard .boss{margin-top:10px;font-size:19px;color:#ffd9a0;font-weight:700;}
 .mcard p{margin-top:8px;font-size:15px;color:#cfc6e2;line-height:1.55;}
 /* 扩充后的角色和地图列表 */
-#chars .cards.seven{gap:12px;}
-.cards.seven .ccard{width:146px;}
-.cards.seven .ccard canvas{left:-30px;}
-.cards.seven .ccard .nm{font-size:21px;}
+#chars .cards.six{gap:12px;}
+.cards.six .ccard{width:172px;}
+.cards.six .ccard canvas{left:-17px;}
+.cards.six .ccard .nm{font-size:21px;}
+#chars .cards.seven{gap:9px;}
+.cards.seven .ccard{width:152px;}
+.cards.seven .ccard canvas{left:-27px;}
+.cards.seven .ccard .nm{font-size:19px;}
+.cards.seven .ccard .st{font-size:12px;padding:0 4px;}
+#chars .cards.eight{gap:8px;}
+.cards.eight .ccard{width:130px;}
+.cards.eight .ccard canvas{left:-38px;}
+.cards.eight .ccard .bars{left:10px;right:10px;}
 #maps .cards.many{flex-wrap:wrap;gap:12px 18px;top:106px;align-content:flex-start;}
 .cards.many .mcard{height:304px;}
 .cards.many .mcard canvas{height:150px;}
@@ -97,10 +106,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .ui-phone .cards.many .mcard p{font-size:17px;max-height:none;line-height:1.5;margin-top:8px;}
 .ui-phone .cards.many .mcard p + p{display:block;}
 .ui-phone .mcard .tier{font-size:15px;padding:2px 10px;}
-.ui-phone #chars .cards.seven{justify-content:flex-start;}
-.ui-phone .cards.seven .ccard{width:206px;}
-.ui-phone .cards.seven .ccard canvas{left:0;}
-.ui-phone .cards.seven .ccard .nm{font-size:24px;}
+.ui-phone #chars .cards.six{justify-content:flex-start;}
+.ui-phone .cards.six .ccard{width:206px;}
+.ui-phone .cards.six .ccard canvas{left:0;}
+.ui-phone .cards.six .ccard .nm{font-size:24px;}
+.ui-phone .cards.seven .ccard .st{font-size:15px;}
 /* difficulty */
 #diff .panel{position:absolute;left:177px;width:840px;top:120px;height:560px;border-radius:22px;background:rgba(14,11,24,.9);border:1px solid rgba(255,255,255,.14);padding:28px 40px;}
 #diff .big{font-size:72px;font-weight:900;text-align:center;color:#ffd27a;text-shadow:0 0 24px rgba(255,180,80,.5);}
@@ -5646,111 +5656,113 @@ var CHARACTERS = [
     name: '绯刃·燕',
     title: '樱刃舞者',
     style: '近身剑舞 · 高风险高回报',
-    speed: 330,              // px/s
+    speed: 345,              // px/s（v2：330→345）
     hitboxRadius: 3.5,       // px，全角色最小
     hp: 10,
     palette: { primary: '#E8355A', secondary: '#FFB7C9', dark: '#2A0E1C', accent: '#F5E6C8', glow: 'rgba(255,90,130,0.6)' },
     visual: '纤细的人形剑士，高马尾随移动甩动；绯红短羽织（#E8355A）下摆碎成三片燕尾，内衬樱粉（#FFB7C9），腰系象牙白（#F5E6C8）绳结；右手反握一柄细长太刀，刀身常驻一道粉白残光弧；背后漂浮 3 片樱花瓣（=刃舞层数，满层变 5 片并发光）。剪影：前倾、尖、碎，像一只燕子。',
-    normal: { name: '月牙剑气', type: 'arc', fireRate: 5, damage: 6, range: 300, outOfRangeMult: 0.4, desc: '朝 Boss 挥出月牙形剑气；300px 内全额伤害，超出后剑气衰减为 40%。' },
-    active: { name: '燕返', cooldown: 8, damage: 50, dashDistance: 200, invuln: 0.3, desc: '朝摇杆方向瞬斩 200px，冲刺中 0.3 秒无敌并清掉路径上 30px 宽的弹；结束时 Boss 在 300px 内则追加一斩 50 伤，并 +2 层刃舞。' },
+    normal: { name: '月牙剑气', type: 'arc', fireRate: 5.5, damage: 7.5, range: 340, outOfRangeMult: 0.5, desc: '每秒 5.5 道月牙剑气 × 7.5 伤；340px 内全额伤害，超出后衰减为 50%。' },
+    active: { name: '燕返', cooldown: 6.5, damage: 75, dashDistance: 200, invuln: 0.4, desc: '朝摇杆方向瞬斩 200px，冲刺中 0.4 秒无敌并清掉路径上 30px 宽的弹；结束时 Boss 在 300px 内则追加一斩 75 伤，并 +2 层刃舞。' },
     passives: [
       { name: '刃舞', desc: '在剑气有效距离内每持续 1 秒 +1 层（每层 +4% 伤害，最多 5 层 = +20%）；受伤清空，离开距离 1.5 秒后每秒 −1 层。' },
       { name: '擦锋', desc: '擦弹回能 ×2。' }
     ],
-    ult: { name: '千樱乱舞', damage: 170, duration: 1.8, invuln: 1.8, clearRadius: 260, desc: '1.8 秒内连斩 10 次（共 170 伤，硬直中吃弱点倍率），全程无敌；释放瞬间清除身边 260px 内敌弹。' },
+    ult: { name: '千樱乱舞', damage: 230, duration: 1.8, invuln: 1.8, clearRadius: 260, desc: '1.8 秒内连斩 10 次（共 230 伤，硬直中吃弱点倍率），全程无敌；释放瞬间清除身边 260px 内敌弹。' },
     tips: '贴着 Boss 下方的安全带移动，用燕返穿过弹幕缝补伤害；硬直时冲到 Boss 正下方吃满刃舞。',
     strengths: '判定最小、速度最快、满层后输出最高、擦弹回能快。',
     weaknesses: '要进入 Boss 下方高密区域才有全额伤害；被打一下就掉层，新手输出会明显偏低。',
-    sim: { normalDps: 30, uptimeFactor: 1.0, pressureSens: 1.4, weakApply: 1.0, grazeMult: 2.0, hitMult: 1.15 }
+    sim: { normalDps: 41.25, uptimeFactor: 1.0, pressureSens: 1.4, weakApply: 1.0, grazeMult: 2.0, hitMult: 1.15 }
   },
   {
     id: 'sniper',
     name: '霜弦·澄',
     title: '冰原狙手',
     style: '远程狙击 · 站桩蓄力',
-    speed: 240,
+    speed: 260,              // v2：240→260
     focusSpeedMult: 0.5,
-    hitboxRadius: 4.5,
+    hitboxRadius: 4.2,       // v2：4.5→4.2
     hp: 10,
     palette: { primary: '#5EC8F2', secondary: '#E6F7FF', dark: '#13304A', accent: '#B9A6FF', glow: 'rgba(120,210,255,0.6)' },
     visual: '披长斗篷的弓手，斗篷是冰蓝（#5EC8F2）到雪白（#E6F7FF）的渐变，下摆结着冰棱锯齿；兜帽边缘一圈白色毛领；手持一把比身体还高的冰晶长弓，弓臂由六角冰片拼成，弦是淡紫光线（#B9A6FF）。凝神时脚下展开一圈六角雪花法阵，弓身冒冷雾。剪影：高、直、竖长。',
-    normal: { name: '冰晶矢', type: 'pierce', fireRate: 2.5, damage: 8, range: Infinity, desc: '单发直线穿透箭，射程无限。' },
-    active: { name: '霜穿', cooldown: 12, damage: 120, chargeTime: 0.6, chargeMoveMult: 0.4, outsideStunWeakMult: 1.2, desc: '蓄力 0.6 秒（移速 −60%）后放出贯穿光束，120 伤并必定命中弱点：非硬直 ×1.2，硬直中按该 Boss 弱点倍率。' },
+    normal: { name: '冰晶矢', type: 'pierce', fireRate: 2.8, damage: 9.4, range: Infinity, desc: '每秒 2.8 发直线穿透箭 × 9.4 伤，射程无限。' },
+    active: { name: '霜穿', cooldown: 10, damage: 140, chargeTime: 0.6, chargeMoveMult: 0.4, outsideStunWeakMult: 1.2, desc: '蓄力 0.6 秒（移速 −60%）后放出贯穿光束，140 伤并必定命中弱点：非硬直 ×1.2，硬直中按该 Boss 弱点倍率。' },
     passives: [
       { name: '凝神', desc: '移速低于 30% 持续 0.6 秒进入凝神：普攻 +40% 伤害，箭矢变成冰锥；移动超过 0.3 秒解除。' },
       { name: '寒霜印记', desc: '冰晶矢命中同一 Boss 累计 20 次后，下一发霜穿冷却 −3 秒。' }
     ],
-    ult: { name: '冰界', damage: 120, freeze: 2.0, invuln: 1.0, desc: '全屏敌弹冻结 2 秒后碎裂消失（冻结期间仍有判定，别撞上去），自身 1 秒无敌，对 Boss 120 伤。' },
+    ult: { name: '冰界', damage: 180, freeze: 2.0, invuln: 1.0, desc: '全屏敌弹冻结 2 秒后碎裂消失（冻结期间仍有判定，别撞上去），自身 1 秒无敌，对 Boss 180 伤。' },
     tips: '提前走到下一招的安全巷再站定，凝神越久越赚；霜穿留给硬直或 Boss 冲刺落地的恢复窗。',
     strengths: '射程无限、站位安全、单发爆发高，硬直窗口收益好。',
     weaknesses: '移速慢、要站定才打得满；快速追踪和横扫类弹幕会逼你一直走，输出掉得很厉害。',
-    sim: { normalDps: 20, uptimeFactor: 1.0, pressureSens: 1.0, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.05 }
+    sim: { normalDps: 26.32, uptimeFactor: 1.0, pressureSens: 1.0, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.05 }
   },
   {
     id: 'drone',
     name: '机巧·铃',
     title: '蜂巢工匠',
     style: '召唤浮游炮 · 稳定持续',
-    speed: 280,
+    speed: 295,              // v2：280→295
     hitboxRadius: 4.5,
     hp: 10,
     palette: { primary: '#F2B233', secondary: '#3A3F4B', dark: '#1B1E26', accent: '#5CF2C2', glow: 'rgba(92,242,194,0.55)' },
     visual: '矮个子工匠少女，戴大号黄铜护目镜（#F2B233），工装背带裤是石墨灰（#3A3F4B），背着一个六角蜂巢背包，六个格子里亮着薄荷绿指示灯（#5CF2C2）。身边环绕两台六角形黄铜浮游炮，每台下面有螺旋桨，炮口亮薄荷绿；蜂巢展开时背包格子弹开再飞出两台。剪影：圆、矮、周围有卫星。',
-    normal: { name: '电弧手铳 + 浮游炮', type: 'auto', fireRate: 4, damage: 3, drones: 2, droneFireRate: 3, droneDamage: 2.6, desc: '本体 4 发/秒 × 3 伤；两台浮游炮各 3 发/秒 × 2.6 伤，自动锁定 Boss，玩家躲弹时也不停火。' },
-    active: { name: '蜂巢展开', cooldown: 18, duration: 8, extraDrones: 2, desc: '8 秒内额外放出 2 台浮游炮（共 4 台）。' },
+    normal: { name: '电弧手铳 + 浮游炮', type: 'auto', fireRate: 4, damage: 3.8, drones: 2, droneFireRate: 3, droneDamage: 3.4, desc: '本体 4 发/秒 × 3.8 伤；两台浮游炮各 3 发/秒 × 3.4 伤，自动锁定 Boss，玩家躲弹时也不停火。' },
+    active: { name: '蜂巢展开', cooldown: 15, duration: 9, extraDrones: 2, desc: '9 秒内额外放出 2 台浮游炮（共 4 台）。' },
     passives: [
       { name: '护卫协议', desc: '每台浮游炮每 8 秒可替你挡下一颗贴身敌弹（激光、大玉挡不住）。' },
       { name: '机械精度', desc: '浮游炮打弱点只吃一半倍率（例如 1.6× → 1.3×），换来全程不停火。' }
     ],
-    ult: { name: '过载齐射', damage: 180, duration: 2.5, invuln: 1.0, clearRadius: 180, desc: '所有浮游炮 2.5 秒内连射追踪导弹（共 180 伤），清除自身和每台浮游炮周围 180px 内敌弹，自身 1 秒无敌。' },
+    ult: { name: '过载齐射', damage: 230, duration: 2.5, invuln: 1.0, clearRadius: 180, desc: '所有浮游炮 2.5 秒内连射追踪导弹（共 230 伤），清除自身和每台浮游炮周围 180px 内敌弹，自身 1 秒无敌。' },
     tips: '专心躲弹，输出交给浮游炮；在大招和蜂巢之间留间隔，保证随时有挡弹的浮游炮。',
     strengths: '输出最稳，几乎不受走位影响；挡弹给新手很大容错。',
     weaknesses: '爆发最低，硬直窗口收益少；高手用她上限不如绯刃和霜弦。',
-    sim: { normalDps: 12, droneDps: 15.6, uptimeFactor: 1.0, pressureSens: 0.9, weakApply: 1.0, droneWeakApply: 0.5, grazeMult: 1.0, hitMult: 1.0 }
+    sim: { normalDps: 15.2, droneDps: 20.4, uptimeFactor: 1.0, pressureSens: 0.9, weakApply: 1.0, droneWeakApply: 0.5, grazeMult: 1.0, hitMult: 1.0 }
   },
   {
     id: 'tank',
     name: '磐岳',
     title: '熔岩重盾',
     style: '重装近战 · 抗压反击',
-    speed: 215,
-    hitboxRadius: 6,
+    speed: 235,              // v2：215→235
+    hitboxRadius: 5.5,       // v2：6→5.5
+    armorRegen: 25,          // v2：坚甲回复 30→25 秒（game.js 读取）
     hp: 10,
     palette: { primary: '#6B4A3A', secondary: '#FF7A2E', dark: '#241712', accent: '#C9C1B6', glow: 'rgba(255,122,46,0.55)' },
     visual: '宽肩矮壮的岩甲战士，全身是玄武岩板甲（#6B4A3A），甲片缝隙流着熔岩橙光（#FF7A2E）；左臂一面比身体还宽的半圆塔盾，盾面嵌三道熔岩纹；右手一门短粗的散弹臂炮，炮口有冷却鳍片。护甲层数显示为肩上两块浮石。剪影：方、宽、下盘重，和绯刃正好相反。',
-    normal: { name: '熔岩散弹', type: 'spread', fireRate: 3, pellets: 5, damage: 2.4, spreadDeg: 28, closeRange: 320, farHitFrac: 0.55, desc: '每发 5 颗弹丸、28° 扇形；320px 内基本全中，更远只中约 55%。' },
-    active: { name: '磐石壁', cooldown: 14, duration: 2.5, arcDeg: 120, reflectDamage: 3, reflectCap: 90, desc: '举盾 2.5 秒，正上方 120° 的敌弹全部挡下，每颗反弹 3 伤（单次最多 90）。举盾时移速 −30%。' },
+    normal: { name: '熔岩散弹', type: 'spread', fireRate: 3.4, pellets: 5, damage: 2.9, spreadDeg: 28, closeRange: 320, farHitFrac: 0.6, desc: '每秒 3.4 发、每发 5 颗弹丸 × 2.9 伤、28° 扇形；320px 内基本全中，更远约中 60%。' },
+    active: { name: '磐石壁', cooldown: 11, duration: 2.5, arcDeg: 120, reflectDamage: 4, reflectCap: 120, desc: '举盾 2.5 秒，正上方 120° 的敌弹全部挡下，每颗反弹 4 伤（单次最多 120）。举盾时移速 −30%。' },
     passives: [
-      { name: '坚甲', desc: '开局 2 层护甲，每层抵一次伤害（不掉血，只给 1 秒无敌）；30 秒没受伤回 1 层，最多 2 层。' },
+      { name: '坚甲', desc: '开局 2 层护甲，每层抵一次伤害（不掉血，只给 1 秒无敌）；25 秒没受伤回 1 层，最多 2 层。' },
       { name: '逆鳞', desc: '掉血后 6 秒内伤害 +30%。' }
     ],
-    ult: { name: '山崩', damage: 150, invuln: 1.5, clearRadius: Infinity, desc: '大盾砸地：清掉全屏敌弹，自身 1.5 秒无敌，对 Boss 150 伤。' },
+    ult: { name: '山崩', damage: 210, invuln: 1.5, clearRadius: Infinity, desc: '大盾砸地：清掉全屏敌弹，自身 1.5 秒无敌，对 Boss 210 伤。' },
     tips: '靠护甲顶着往前压到 320px 内打散弹；举盾挡最密的一波顺便反伤；山崩留给躲不掉的大招。',
     strengths: '容错最高（等于 12 点血起步），近距离持续伤害高，新手最容易活下来。',
     weaknesses: '判定最大、最慢；远了伤害大跌，被横扫和冲刺类招式逼远时输出低。',
-    sim: { normalDps: 36, uptimeFactor: 1.0, pressureSens: 1.2, weakApply: 1.0, grazeMult: 0.8, hitMult: 1.1 }
+    sim: { normalDps: 49.3, uptimeFactor: 1.0, pressureSens: 1.2, weakApply: 1.0, grazeMult: 0.8, hitMult: 1.1 }
   },
   {
     id: 'chrono',
     name: '时砂·暮',
     title: '沙漏术士',
     style: '时间控制 · 辅助爆发',
-    speed: 270,
+    speed: 285,              // v2：270→285
     hitboxRadius: 4,
+    rewindCd: 32,            // v2：回溯冷却 40→32 秒（game.js 读取）
     hp: 10,
     palette: { primary: '#3B2A6B', secondary: '#E3B95A', dark: '#120C26', accent: '#9FE7FF', glow: 'rgba(227,185,90,0.55)' },
     visual: '长袍法师，深靛紫袍（#3B2A6B）上绣金色（#E3B95A）钟表刻度，下摆像沙一样往下流散；头顶悬着一只倒立旋转的小沙漏，沙是冰蓝色（#9FE7FF）；身后一轮半透明的罗马数字表盘缓慢转动，指针指向技能冷却。剪影：钟形长袍 + 头顶沙漏 + 背后圆盘。',
-    normal: { name: '沙漏符弹', type: 'homing', fireRate: 4, damage: 7, desc: '缓慢追踪 Boss 的符弹，几乎不会打空。' },
-    active: { name: '缓时领域', cooldown: 15, duration: 4, radius: 220, bulletSlow: 0.55, bossDamageTaken: 0.20, desc: '以自身为中心 220px 领域持续 4 秒，领域内敌弹减速 55%；期间 Boss 受到的所有伤害 +20%（时痕）。' },
+    normal: { name: '沙漏符弹', type: 'homing', fireRate: 4.5, damage: 10, desc: '每秒 4.5 发追踪 Boss 的符弹 × 10 伤，几乎不会打空。' },
+    active: { name: '缓时领域', cooldown: 11, duration: 4, radius: 220, bulletSlow: 0.55, bossDamageTaken: 0.20, desc: '以自身为中心 220px 领域持续 4 秒，领域内敌弹减速 55%；期间 Boss 受到的所有伤害 +20%（时痕）。' },
     passives: [
       { name: '时滞', desc: '每次硬直延长 0.8 秒。' },
-      { name: '回溯', desc: '每 40 秒，第一次受到的伤害会被回溯抵消（角色闪回 0.5 秒前的位置，不掉血）。' }
+      { name: '回溯', desc: '每 32 秒，第一次受到的伤害会被回溯抵消（角色闪回 0.5 秒前的位置，不掉血）。' }
     ],
-    ult: { name: '停摆', damage: 0, duration: 2.5, storedMult: 1.25, invuln: 1.0, desc: '时间停止 2.5 秒：敌弹冻结且无判定，Boss 停止行动；期间造成的伤害在结束时 ×1.25 一次结算。结束后 1 秒无敌。' },
+    ult: { name: '停摆', damage: 0, duration: 2.5, storedMult: 1.4, invuln: 1.0, desc: '时间停止 2.5 秒：敌弹冻结且无判定，Boss 停止行动；期间造成的伤害在结束时 ×1.4 一次结算。结束后 1 秒无敌。' },
     tips: '缓时领域在弹幕最密时开，既保命又给 Boss 加易伤；停摆留到硬直结束前一刻，相当于把硬直再延长。',
     strengths: '普攻最稳，控制和自保手段多，硬直最长，适合配合硬直爆发。',
     weaknesses: '本体伤害偏低，没有清弹技能，节奏要靠预判。',
-    sim: { normalDps: 28, uptimeFactor: 1.18, pressureSens: 0.8, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.0, stunBonus: 0.8 }
+    sim: { normalDps: 45, uptimeFactor: 1.18, pressureSens: 0.8, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.0, stunBonus: 0.8 }
   }
 ];
 
@@ -5758,6 +5770,34 @@ function getCharacter(id) {
   for (var i = 0; i < CHARACTERS.length; i++) if (CHARACTERS[i].id === id) return CHARACTERS[i];
   return CHARACTERS[0];
 }
+
+/**
+ * 角色数值 v2 基准（2026-11-29 全员上调，详见 design/balance_v2.md）
+ * 新角色请对齐以下区间（1 倍难度、100% 命中的名义值）：
+ *   普攻名义 DPS：26–50（远程/安全型取低端，近身/高风险取高端；sim.normalDps = 射速 × 单发伤害 × 弹丸数）
+ *   主动技冷却 6.5–15 秒；大招伤害 180–230（停摆类按倍率折算）
+ *   移速 235–345 px/s；判定半径 3.5–5.5 px；生命固定 10（用户定值）
+ *   平衡模拟目标（普通玩家、5 级、旧三图平均）：TTK 72–80 秒；完美玩家 5 级 47–76 秒；
+ *   高阶新图同难度比旧图慢约 30–50%。坦克型角色以「容错高、输出中上」定位（磐岳普通 5 级 ≈75 秒）。
+ */
+var CHAR_BASELINE_V2 = {
+  version: 2,
+  normalDpsRange: [26, 50],
+  activeCooldownRange: [6.5, 15],
+  ultDamageRange: [180, 230],
+  speedRange: [235, 345],
+  hitboxRange: [3.5, 5.5],
+  simTargetAvg5x: [72, 80],
+  simTargetPerfect5x: [47, 76],
+  before: {
+    blade:  { normalDps: 30,   speed: 330, active: '8s/50',  ult: 170 },
+    sniper: { normalDps: 20,   speed: 240, active: '12s/120', ult: 120, hitbox: 4.5 },
+    drone:  { normalDps: 27.6, speed: 280, active: '18s/8s', ult: 180 },
+    tank:   { normalDps: 36,   speed: 215, active: '14s/3×90', ult: 150, hitbox: 6 },
+    chrono: { normalDps: 28,   speed: 270, active: '15s', ult: 'x1.25' },
+    storm:  { normalDps: 18,   speed: 300, active: '10s/30+6n', ult: 160 }
+  }
+};
 
 /* ------------------------------------------------------------------ */
 /*  Boss 平衡参数（对应 design/boss.md）                               */
@@ -14590,6 +14630,417 @@ global.NC_BOSS_FX = global.NC_BOSS_FX || {};
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
+<script data-src="art/sprites_bell.js">
+/**
+ * 三境弹幕 · 第 7 名角色「梵钟·铎」程序化精灵
+ * ES2017 · 无模块。包装全局 drawCharacter / drawPlayerBullet / drawSkillEffect / drawUltimateEffect / warmSpriteCache，
+ * 并登记 SPRITE_META.characters.bell。静态身体按 2x 预渲染缓存，钟罩 / 佛珠光 / 摆动 / 拳 / 法阵实时绘制。
+ * 状态字段（来自 CHAR_HOOKS.bell.charState）：bellArmor 0–1、bellBroken、bellRing、bellCrack、qi 0–1、stance 0–1、punch、ultP。
+ */
+(function (global) {
+'use strict';
+var TAU = Math.PI * 2, DPR = 2, CV = {};
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function lin(c, x0, y0, x1, y1, st) { var g = c.createLinearGradient(x0, y0, x1, y1); for (var i = 0; i < st.length; i++) g.addColorStop(st[i][0], st[i][1]); return g; }
+function rad(c, x, y, r0, r1, st) { var g = c.createRadialGradient(x, y, r0, x, y, r1); for (var i = 0; i < st.length; i++) g.addColorStop(st[i][0], st[i][1]); return g; }
+function disk(c, x, y, r, f) { if (r <= 0) return; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = f; c.fill(); }
+function ell(c, x, y, rx, ry, f) { if (rx <= 0 || ry <= 0) return; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fillStyle = f; c.fill(); }
+function canDoc() { return typeof document !== 'undefined' && document.createElement; }
+function cache(key, w, h, fn) {
+  if (CV[key]) return CV[key];
+  if (!canDoc()) return null;
+  var cv = document.createElement('canvas'); cv.width = w * DPR; cv.height = h * DPR;
+  var c = cv.getContext('2d'); c.scale(DPR, DPR); c.translate(w / 2, h / 2); fn(c);
+  CV[key] = cv; return cv;
+}
+function blit(ctx, key, w, h, fn, ox, oy) {
+  var cv = cache(key, w, h, fn);
+  if (cv) ctx.drawImage(cv, -w / 2 + (ox || 0), -h / 2 + (oy || 0), w, h); else fn(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/*  梵钟（背后 / 大招共用）                                              */
+/* ------------------------------------------------------------------ */
+function bellPath(c, w, h) {
+  /* 钟口朝下：圆顶 → 钟腰微收 → 钟口外撇（唇口略厚） */
+  c.beginPath();
+  c.moveTo(0, -h * 0.5);
+  c.bezierCurveTo(w * 0.24, -h * 0.5, w * 0.36, -h * 0.42, w * 0.37, -h * 0.22);
+  c.lineTo(w * 0.38, h * 0.16);
+  c.bezierCurveTo(w * 0.39, h * 0.34, w * 0.46, h * 0.42, w * 0.52, h * 0.47);
+  c.quadraticCurveTo(w * 0.53, h * 0.5, w * 0.46, h * 0.5);
+  c.lineTo(-w * 0.46, h * 0.5);
+  c.quadraticCurveTo(-w * 0.53, h * 0.5, -w * 0.52, h * 0.47);
+  c.bezierCurveTo(-w * 0.46, h * 0.42, -w * 0.39, h * 0.34, -w * 0.38, h * 0.16);
+  c.lineTo(-w * 0.37, -h * 0.22);
+  c.bezierCurveTo(-w * 0.36, -h * 0.42, -w * 0.24, -h * 0.5, 0, -h * 0.5);
+  c.closePath();
+}
+function paintTempleBell(c, w, h, glow) {
+  /* 蒲牢钮 */
+  c.strokeStyle = '#5A3A14'; c.lineWidth = w * 0.07;
+  c.beginPath(); c.arc(0, -h * 0.5 - w * 0.08, w * 0.12, Math.PI, 0); c.stroke();
+  c.strokeStyle = '#C89A3A'; c.lineWidth = w * 0.035; c.stroke();
+  bellPath(c, w, h);
+  c.fillStyle = lin(c, -w / 2, 0, w / 2, 0, [[0, '#4A2E10'], [0.22, '#A8742A'], [0.45, '#E8C070'], [0.6, '#B98432'], [1, '#3E260C']]);
+  c.fill();
+  c.strokeStyle = '#2A1A08'; c.lineWidth = Math.max(0.8, w * 0.025); c.stroke();
+  c.save(); bellPath(c, w, h); c.clip();
+  /* 横带 */
+  c.fillStyle = 'rgba(40,24,6,0.55)';
+  [-0.22, 0.08, 0.36].forEach(function (k) { c.fillRect(-w, h * k, w * 2, h * 0.04); });
+  /* 乳钉（上段 3×3 两组） */
+  for (var s = -1; s <= 1; s += 2) for (var r = 0; r < 3; r++) for (var q = 0; q < 2; q++) {
+    var bx = s * w * (0.12 + q * 0.12), by = -h * 0.36 + r * h * 0.075;
+    disk(c, bx, by, w * 0.025, '#F5D890'); disk(c, bx + w * 0.006, by + w * 0.006, w * 0.016, '#6A4818');
+  }
+  /* 经文竖格（中段） */
+  c.strokeStyle = 'rgba(50,30,8,0.6)'; c.lineWidth = Math.max(0.5, w * 0.012);
+  for (var i = -3; i <= 3; i++) {
+    c.beginPath(); c.moveTo(i * w * 0.1, -h * 0.16); c.lineTo(i * w * 0.1, h * 0.06); c.stroke();
+    for (var j = 0; j < 4; j++) { c.fillStyle = 'rgba(60,36,10,0.55)'; c.fillRect(i * w * 0.1 + w * 0.02, -h * 0.14 + j * h * 0.05, w * 0.05, h * 0.02); }
+  }
+  /* 撞座（莲花） */
+  var lx = 0, ly = h * 0.22, lr = w * 0.11;
+  for (var p = 0; p < 8; p++) { var a = p * TAU / 8; ell(c, lx + Math.cos(a) * lr * 0.7, ly + Math.sin(a) * lr * 0.7, lr * 0.42, lr * 0.42, '#D9A441'); }
+  disk(c, lx, ly, lr * 0.6, '#7A5018'); disk(c, lx, ly, lr * 0.34, '#F0CE7A');
+  /* 高光 */
+  c.fillStyle = 'rgba(255,240,200,0.25)'; c.fillRect(-w * 0.1, -h * 0.5, w * 0.08, h);
+  c.restore();
+  if (glow) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    bellPath(c, w, h); c.fillStyle = 'rgba(255,200,90,' + glow + ')'; c.fill();
+    c.restore();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  身体（静态部分，缓存）                                               */
+/* ------------------------------------------------------------------ */
+function paintBody(c) {
+  /* 腿 + 绑腿 */
+  [-1, 1].forEach(function (s) {
+    c.fillStyle = lin(c, s * 6, 14, s * 16, 14, [[0, '#3A2618'], [1, '#22140C']]);
+    c.beginPath(); c.moveTo(s * 4, 12); c.lineTo(s * 15, 12); c.lineTo(s * 16, 36); c.lineTo(s * 5, 36); c.closePath(); c.fill();
+    c.strokeStyle = '#E8DCC0'; c.lineWidth = 1.1;
+    for (var k = 0; k < 4; k++) { c.beginPath(); c.moveTo(s * 5, 24 + k * 3); c.lineTo(s * 16, 22 + k * 3); c.stroke(); }
+    /* 僧鞋 */
+    c.fillStyle = '#18100A'; c.beginPath(); c.ellipse(s * 11, 38, 7, 3.2, 0, 0, TAU); c.fill();
+  });
+  /* 袈裟下摆 */
+  c.fillStyle = lin(c, -24, 0, 24, 0, [[0, '#5E1A10'], [0.5, '#A8341F'], [1, '#56170E']]);
+  c.beginPath(); c.moveTo(-18, -2); c.lineTo(18, -2); c.lineTo(25, 22); c.quadraticCurveTo(0, 28, -25, 22); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,210,120,0.65)'; c.lineWidth = 1;
+  for (var i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 7, -1); c.lineTo(i * 9.5, 24); c.stroke(); }
+  c.beginPath(); c.moveTo(-24, 15); c.quadraticCurveTo(0, 20, 24, 15); c.stroke();
+  /* 躯干：青铜鳞甲 */
+  c.fillStyle = lin(c, 0, -30, 0, 0, [[0, '#8A6428'], [1, '#4A3010']]);
+  c.beginPath(); c.moveTo(-20, -28); c.quadraticCurveTo(0, -34, 20, -28); c.lineTo(17, 0); c.lineTo(-17, 0); c.closePath(); c.fill();
+  for (var r = 0; r < 5; r++) for (var q = -4; q <= 4; q++) {
+    var x = q * 4.2 + (r % 2) * 2.1, y = -25 + r * 5;
+    if (Math.abs(x) > 17 - r * 0.4) continue;
+    c.fillStyle = r % 2 ? '#B88A3A' : '#C99A44';
+    c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI); c.fill();
+    c.strokeStyle = 'rgba(40,24,6,0.6)'; c.lineWidth = 0.5; c.stroke();
+  }
+  /* 斜披袈裟（左肩到右腰）+ 金线田相 */
+  c.fillStyle = lin(c, -20, -30, 18, 2, [[0, '#B23A22'], [1, '#6E1E12']]);
+  c.beginPath(); c.moveTo(-21, -30); c.lineTo(-8, -32); c.lineTo(18, -4); c.lineTo(17, 2); c.lineTo(6, 2); c.closePath(); c.fill();
+  c.strokeStyle = '#E8B450'; c.lineWidth = 0.9;
+  c.beginPath(); c.moveTo(-14, -31); c.lineTo(12, 1); c.moveTo(-18, -26); c.lineTo(-10, -30); c.moveTo(-6, -18); c.lineTo(2, -22); c.moveTo(2, -9); c.lineTo(10, -13); c.stroke();
+  /* 腰绳 */
+  c.fillStyle = '#E8B450'; c.fillRect(-18, -3, 36, 4);
+  disk(c, 8, -1, 2.6, '#FFE7A0');
+  /* 肩甲（圆盾形铜肩） */
+  [-1, 1].forEach(function (s) {
+    c.fillStyle = rad(c, s * 22, -27, 1, 10, [[0, '#F0CE7A'], [0.6, '#A8742A'], [1, '#4A2E10']]);
+    c.beginPath(); c.ellipse(s * 22, -26, 9.5, 7, s * 0.3, 0, TAU); c.fill();
+    c.strokeStyle = '#2A1A08'; c.lineWidth = 0.8; c.stroke();
+    disk(c, s * 22, -26, 2, '#FFE7A0');
+  });
+  /* 头：光头 + 戒疤 + 浓眉 */
+  disk(c, 0, -41, 9.6, rad(c, -3, -45, 1, 11, [[0, '#F6D2B0'], [1, '#C8946A']]));
+  ell(c, -9.4, -40, 2, 3, '#D8A47A'); ell(c, 9.4, -40, 2, 3, '#D8A47A');
+  for (var d = 0; d < 6; d++) disk(c, -3 + (d % 3) * 3, -48 + Math.floor(d / 3) * 2.6, 0.8, '#8A5A3A');
+  c.strokeStyle = '#2A1810'; c.lineWidth = 1.8;
+  c.beginPath(); c.moveTo(-6.5, -42.5); c.lineTo(-1.8, -41.6); c.moveTo(6.5, -42.5); c.lineTo(1.8, -41.6); c.stroke();
+  disk(c, -3.6, -39.8, 1, '#1A100A'); disk(c, 3.6, -39.8, 1, '#1A100A');
+  c.strokeStyle = '#8A4A30'; c.lineWidth = 1; c.beginPath(); c.moveTo(-2.4, -35.4); c.quadraticCurveTo(0, -34.4, 2.4, -35.4); c.stroke();
+}
+function beads(c, t, qi) {
+  /* 胸前佛珠：罡气越满越亮，顺序流光 */
+  var n = 13;
+  for (var i = 0; i < n; i++) {
+    var a = Math.PI * (0.12 + 0.76 * i / (n - 1));
+    var x = Math.cos(a) * 15, y = -30 + Math.sin(a) * 11;
+    var lit = i / (n - 1) <= qi;
+    disk(c, x, y, 2.5, lit ? '#E8A84A' : '#5A3018');
+    disk(c, x - 0.7, y - 0.7, 0.9, lit ? '#FFF0C0' : '#8A5A36');
+    if (lit && qi > 0.02) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      disk(c, x, y, 4.5 + Math.sin(t * 8 + i) * 0.8, 'rgba(255,190,80,' + (0.15 + 0.25 * qi) + ')');
+      c.restore();
+    }
+  }
+  disk(c, 0, -17.5, 3.2, '#9A2E1F'); disk(c, 0, -17.5, 1.4, '#FFE7A0');
+}
+function arm(c, s, punch, stance, t) {
+  /* 粗壮前臂 + 金护腕 + 拳头；出掌时前伸（朝上 = 朝 Boss） */
+  var ex = s * 25, ey = -20;
+  var hx, hy;
+  if (stance > 0) { hx = s * 5; hy = -26; }               /* 合十 */
+  else if (punch > 0 && s > 0) { hx = 18; hy = -44 - punch * 8; }
+  else { hx = s * 27; hy = 2 + Math.sin(t * 3 + s) * 1.2; }
+  c.strokeStyle = '#C8946A'; c.lineWidth = 8; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(ex, ey); c.lineTo(hx, hy); c.stroke();
+  var mx = ex + (hx - ex) * 0.62, my = ey + (hy - ey) * 0.62;
+  c.strokeStyle = '#D9A441'; c.lineWidth = 9.5; c.lineCap = 'butt';
+  var dx = hx - ex, dy = hy - ey, L = Math.sqrt(dx * dx + dy * dy) || 1;
+  c.beginPath(); c.moveTo(mx - dx / L * 4, my - dy / L * 4); c.lineTo(mx + dx / L * 4, my + dy / L * 4); c.stroke();
+  c.strokeStyle = '#6A4818'; c.lineWidth = 1; c.stroke();
+  disk(c, hx, hy, 5.2, '#D8A47A');
+  c.strokeStyle = '#7A4A2A'; c.lineWidth = 0.8; c.beginPath(); c.arc(hx, hy, 5.2, 0, TAU); c.stroke();
+  c.lineCap = 'butt';
+  if (punch > 0 && s > 0 && !(stance > 0)) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    disk(c, hx, hy - 3, 9 + punch * 6, 'rgba(255,210,110,' + (0.5 * punch) + ')');
+    c.restore();
+  }
+}
+/* 钟甲光罩：钟形半透明金罩，受击涟漪 + 裂纹 */
+function dome(c, t, st) {
+  var a = st.bellArmor == null ? 1 : st.bellArmor;
+  var broken = !!st.bellBroken;
+  var ring = st.bellRing || 0, crack = st.bellCrack || 0;
+  var W = 96 + ring * 10, Hh = 128 + ring * 10;
+  c.save(); c.translate(0, -22);
+  c.globalCompositeOperation = 'lighter';
+  if (!broken) {
+    bellPath(c, W, Hh);
+    c.fillStyle = rad(c, 0, 0, 10, 60, [[0, 'rgba(255,200,90,0)'], [0.75, 'rgba(255,200,90,' + (0.04 + 0.08 * a) + ')'], [1, 'rgba(255,220,130,' + (0.12 + 0.18 * a) + ')']]);
+    c.fill();
+    c.strokeStyle = 'rgba(255,225,140,' + (0.25 + 0.45 * a + 0.3 * ring) + ')'; c.lineWidth = 1.4 + ring * 2;
+    c.stroke();
+    /* 流动经文点 */
+    for (var i = 0; i < 10; i++) {
+      var k = ((t * 0.25 + i / 10) % 1), y = -Hh / 2 + k * Hh;
+      var hw = y < -Hh * 0.3 ? W * 0.30 + (y + Hh / 2) / (Hh * 0.2) * W * 0.12 : (y < Hh * 0.18 ? W * 0.41 : W * (0.41 + (y - Hh * 0.18) / (Hh * 0.32) * 0.11));
+      disk(c, (i % 2 ? 1 : -1) * hw, y, 1.3, 'rgba(255,235,170,' + (0.35 * a) + ')');
+    }
+  } else {
+    /* 钟裂：只剩残缺的轮廓碎段，闪烁 */
+    c.setLineDash([6, 9]); c.lineDashOffset = -t * 20;
+    bellPath(c, W, Hh);
+    c.strokeStyle = 'rgba(255,140,80,' + (0.25 + 0.2 * Math.sin(t * 9)) + ')'; c.lineWidth = 1.2; c.stroke();
+    c.setLineDash([]);
+  }
+  if (crack > 0 || broken) {
+    var ca = broken ? 0.45 : crack;
+    c.strokeStyle = 'rgba(255,245,210,' + ca + ')'; c.lineWidth = 1.2;
+    for (var j = 0; j < 5; j++) {
+      var ang = -Math.PI / 2 + (j - 2) * 0.55 + hash(j) * 0.2, r0 = 22, x = Math.cos(ang) * r0, y2 = Math.sin(ang) * r0 * 1.1;
+      c.beginPath(); c.moveTo(x, y2);
+      for (var s2 = 1; s2 <= 3; s2++) { var rr = r0 + s2 * 9; c.lineTo(Math.cos(ang + (hash(j * 7 + s2) - 0.5) * 0.4) * rr, Math.sin(ang + (hash(j * 3 + s2) - 0.5) * 0.4) * rr * 1.1); }
+      c.stroke();
+    }
+  }
+  if (ring > 0) {
+    c.strokeStyle = 'rgba(255,240,190,' + ring + ')'; c.lineWidth = 3 * ring;
+    c.beginPath(); c.ellipse(0, 8, 30 + (1 - ring) * 50, 34 + (1 - ring) * 54, 0, 0, TAU); c.stroke();
+  }
+  c.restore();
+}
+function drawBell(c, t, st) {
+  var moving = !!st.moving, stance = st.stance || 0, punch = st.punch || 0, qi = st.qi == null ? 0.6 : st.qi;
+  var bob = moving ? Math.abs(Math.sin(t * 7)) * -2 : Math.sin(t * 2.2) * 0.8;
+  var squat = stance > 0 ? 4 * Math.min(1, stance * 4) : 0;
+  /* 地面阴影 + 走动扬尘 */
+  ell(c, 0, 40, 26, 6, 'rgba(0,0,0,0.35)');
+  if (moving) for (var i = 0; i < 3; i++) { var k = (t * 2.2 + i / 3) % 1; ell(c, (i - 1) * 12 - 6, 40 - k * 6, 4 + k * 6, 2 + k * 3, 'rgba(200,170,120,' + (0.3 * (1 - k)) + ')'); }
+  c.save(); c.translate(0, bob + squat);
+  /* 背后梵钟：随步伐摆动 */
+  var sway = Math.sin(t * (moving ? 6 : 1.8)) * (moving ? 0.12 : 0.05) - punch * 0.08;
+  /* 背负木轭（双肩伸出的钟架） */
+  c.strokeStyle = '#4A2E18'; c.lineWidth = 3.2; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-17, -30); c.lineTo(-12, -76); c.moveTo(17, -30); c.lineTo(12, -76); c.moveTo(-15, -76); c.lineTo(15, -76); c.stroke();
+  c.strokeStyle = '#D9A441'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-15, -76); c.lineTo(15, -76); c.stroke(); c.lineCap = 'butt';
+  c.save(); c.translate(0, -76); c.rotate(sway); c.translate(0, 24);
+  c.strokeStyle = '#3A2A18'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -24); c.lineTo(0, -19); c.stroke();
+  blit(c, st.charged ? 'bell-back-lit' : 'bell-back', 48, 52, st.charged ? function (x) { paintTempleBell(x, 32, 36, 0.25); } : function (x) { paintTempleBell(x, 32, 36, 0); }, 0, 0);
+  if (qi > 0.5) { c.save(); c.globalCompositeOperation = 'lighter'; disk(c, 0, 2, 22 + Math.sin(t * 6) * 2, 'rgba(255,190,80,' + ((qi - 0.5) * 0.35) + ')'); c.restore(); }
+  c.restore();
+  /* 左臂在身后层 */
+  arm(c, -1, punch, stance, t);
+  blit(c, 'bell-body', 70, 100, paintBody, 0, -7);
+  beads(c, t, qi);
+  arm(c, 1, punch, stance, t);
+  c.restore();
+  dome(c, t, st);
+}
+
+/* ------------------------------------------------------------------ */
+/*  技能 / 大招 / 子弹 / 特效                                            */
+/* ------------------------------------------------------------------ */
+function runeRing(c, r, t, a, n) {
+  c.save(); c.globalAlpha *= a;
+  c.strokeStyle = 'rgba(255,215,120,0.9)'; c.lineWidth = 2;
+  c.beginPath(); c.ellipse(0, 0, r, r * 0.42, 0, 0, TAU); c.stroke();
+  c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, r * 0.82, r * 0.82 * 0.42, 0, 0, TAU); c.stroke();
+  for (var i = 0; i < n; i++) {
+    var ang = t * 1.4 + i * TAU / n, x = Math.cos(ang) * r * 0.91, y = Math.sin(ang) * r * 0.91 * 0.42;
+    c.save(); c.translate(x, y); c.scale(1, 0.5);
+    c.beginPath(); c.moveTo(-3, -4); c.lineTo(3, -4); c.moveTo(0, -4); c.lineTo(0, 4); c.moveTo(-3, 1); c.quadraticCurveTo(0, 5, 3, 1); c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+function skillBell(c, t, p) {
+  var R = 84, a = p < 0.85 ? Math.min(1, p * 6) : (1 - p) / 0.15;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  c.save(); c.translate(0, 34); runeRing(c, R, t, a, 12); c.restore();
+  /* 吸入流线 */
+  c.strokeStyle = 'rgba(255,220,140,' + (0.5 * a) + ')'; c.lineWidth = 1.4;
+  for (var i = 0; i < 12; i++) {
+    var ang = i * TAU / 12 + t * 0.6, k = 1 - ((t * 2.4 + i * 0.37) % 1);
+    var r1 = 20 + k * (R - 10), r2 = r1 + 14;
+    c.beginPath(); c.moveTo(Math.cos(ang) * r2, -8 + Math.sin(ang) * r2); c.lineTo(Math.cos(ang) * r1, -8 + Math.sin(ang) * r1); c.stroke();
+  }
+  disk(c, 0, -8, R, rad(c, 0, -8, R * 0.5, R, [[0, 'rgba(255,200,90,0)'], [1, 'rgba(255,200,90,' + (0.14 * a) + ')']]));
+  c.strokeStyle = 'rgba(255,230,150,' + (0.7 * a) + ')'; c.lineWidth = 2;
+  c.beginPath(); c.arc(0, -8, R, 0, TAU); c.stroke();
+  c.restore();
+}
+function ultBell(c, t, p) {
+  /* 0–0.18 巨钟从天坠落；之后罩住、震动、经文环；末段钟鸣光爆 */
+  var W = 150, H = 170, fall = clamp(p / 0.18, 0, 1), y = -460 * Math.pow(1 - fall, 2);
+  var shake = fall >= 1 ? Math.sin(t * 60) * 2 * (1 - p) : 0;
+  c.save();
+  if (fall >= 1) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    c.save(); c.translate(0, 70); runeRing(c, 240, -t, 0.7 * (1 - p * 0.5), 24); c.restore();
+    for (var k = 0; k < 3; k++) {
+      var q = ((p - 0.18) * 2.2 + k / 3) % 1;
+      c.strokeStyle = 'rgba(255,215,120,' + (0.5 * (1 - q)) + ')'; c.lineWidth = 3 * (1 - q) + 1;
+      c.beginPath(); c.ellipse(0, 70, 80 + q * 170, (80 + q * 170) * 0.42, 0, 0, TAU); c.stroke();
+    }
+    c.restore();
+  }
+  c.translate(shake, y - 10);
+  c.globalAlpha *= fall >= 1 ? 0.62 : 0.95;
+  blit(c, 'bell-giant', 190, 220, function (x) { paintTempleBell(x, W, H, 0); }, 0, 0);
+  c.save(); c.globalCompositeOperation = 'lighter';
+  bellPath(c, W, H); c.fillStyle = 'rgba(255,200,90,' + (0.15 + 0.25 * Math.max(0, (p - 0.75) / 0.25)) + ')'; c.fill();
+  c.restore();
+  c.restore();
+  if (p > 0.9) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    disk(c, 0, 0, 120 + (p - 0.9) * 1500, 'rgba(255,220,140,' + (0.6 * (1 - (p - 0.9) / 0.1)) + ')');
+    c.restore();
+  }
+}
+function paintWave(c) {
+  c.globalCompositeOperation = 'lighter';
+  for (var i = 0; i < 3; i++) {
+    var r = 9 + i * 4, a = 0.95 - i * 0.28;
+    c.strokeStyle = 'rgba(255,' + (226 - i * 20) + ',' + (150 - i * 30) + ',' + a + ')'; c.lineWidth = 3 - i * 0.7;
+    c.beginPath(); c.arc(0, 4 + i * 4, r, -Math.PI * 0.82, -Math.PI * 0.18); c.stroke();
+  }
+  disk(c, 0, -5, 3, 'rgba(255,245,210,0.9)');
+}
+function suck(ctx, f, t) {
+  var k = f.t / f.life;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  disk(ctx, f.x, f.y, 5 * (1 - k) + 1.5, 'rgba(255,215,120,' + (0.9 * (1 - k)) + ')');
+  ctx.restore();
+}
+function tollWave(ctx, f, t) {
+  var k = clamp(f.t / f.life, 0, 1), dx = f.x1 - f.x0, dy = f.y1 - f.y0;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(255,210,110,' + (0.55 * (1 - k)) + ')'; ctx.lineWidth = (f.big ? 26 : 14) * (1 - k) + 2;
+  ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,250,225,' + (0.9 * (1 - k)) + ')'; ctx.lineWidth = 3; ctx.stroke();
+  var ang = Math.atan2(dy, dx);
+  for (var i = 0; i < 4; i++) {
+    var q = clamp(k * 1.6 - i * 0.18, 0, 1);
+    if (q <= 0 || q >= 1) continue;
+    ctx.save(); ctx.translate(f.x0 + dx * q, f.y0 + dy * q); ctx.rotate(ang);
+    ctx.strokeStyle = 'rgba(255,225,150,' + (0.8 * (1 - q)) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, (f.big ? 46 : 30) * (0.6 + q * 0.6), 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle = 'rgba(255,230,160,' + (1 - k) + ')'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(f.x1, f.y1, 20 + k * (f.big ? 90 : 60), 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+/* 受伤闪白（离屏染色） */
+var _hb = null;
+function withHurt(ctx, hurt, pw, ph, fn) {
+  if (!hurt || !canDoc()) { fn(ctx); return; }
+  var tr = ctx.getTransform ? ctx.getTransform() : null;
+  var sc = clamp(tr ? Math.sqrt(tr.a * tr.a + tr.b * tr.b) : 1, 0.5, 3);
+  var w = Math.ceil(pw * sc), h = Math.ceil(ph * sc);
+  if (!_hb || _hb.width < w || _hb.height < h) { _hb = document.createElement('canvas'); _hb.width = Math.max(w, 64); _hb.height = Math.max(h, 64); }
+  var b = _hb.getContext('2d');
+  b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, _hb.width, _hb.height);
+  b.save(); b.translate(w / 2, h / 2); b.scale(sc, sc); fn(b); b.restore();
+  b.save(); b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(255,90,90,0.55)'; b.fillRect(0, 0, w, h); b.restore();
+  ctx.drawImage(_hb, 0, 0, w, h, -pw / 2, -ph / 2, pw, ph);
+}
+
+/* ------------------------------------------------------------------ */
+/*  包装全局绘制                                                        */
+/* ------------------------------------------------------------------ */
+var _o = { drawCharacter: global.drawCharacter, drawPlayerBullet: global.drawPlayerBullet, drawSkillEffect: global.drawSkillEffect, drawUltimateEffect: global.drawUltimateEffect, warmSpriteCache: global.warmSpriteCache };
+if (global.SPRITE_META && global.SPRITE_META.characters) {
+  global.SPRITE_META.characters.bell = { id: 'bell', name: '梵钟·铎', role: '吞弹重甲', title: '金钟武僧', skill: { id: 'zhenzhong', name: '镇钟' }, ultimate: { id: 'fanzhong', name: '梵钟覆世' },
+    hitboxRadius: 5.5, bullet: 'bell_wave', colors: { primary: '#D9A441', secondary: '#9A2E1F', dark: '#24150C', accent: '#FFE7A0', glow: 'rgba(255,196,90,0.55)' } };
+}
+global.drawCharacter = function (ctx, id, x, y, t, state) {
+  if (id !== 'bell') return _o.drawCharacter ? _o.drawCharacter(ctx, id, x, y, t, state) : undefined;
+  var st = state || {};
+  ctx.save();
+  var a = st.alpha == null ? 1 : st.alpha;
+  if (st.invuln) a *= Math.sin(t * 28) > 0 ? 1 : 0.45;
+  ctx.globalAlpha *= a;
+  ctx.translate(x, y);
+  var sc = st.scale || 1;
+  if (sc > 1.5 && st.hideHitbox && st.bellArmor == null) { sc *= 0.6; ctx.translate(0, 8); } /* 选角卡片：体型大，缩小放进卡框 */
+  if (sc !== 1) ctx.scale(sc, sc);
+  withHurt(ctx, !!st.hurt, 150, 190, function (c) { drawBell(c, t, st); });
+  if (!st.hideHitbox && global.drawHitbox) global.drawHitbox(ctx, 0, 0, 5.5, '#FFE7A0');
+  ctx.restore();
+};
+global.drawPlayerBullet = function (ctx, type, x, y, t, angle, state) {
+  if (type !== 'bell' && type !== 'bell_wave') return _o.drawPlayerBullet ? _o.drawPlayerBullet(ctx, type, x, y, t, angle, state) : undefined;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle || 0);
+  var s = 1 + 0.08 * Math.sin(t * 30 + x * 0.05); ctx.scale(s, s);
+  blit(ctx, 'bell-wave', 40, 36, paintWave, 0, 0);
+  ctx.restore();
+};
+global.drawSkillEffect = function (ctx, id, x, y, t, p, state) {
+  if (id !== 'bell') return _o.drawSkillEffect ? _o.drawSkillEffect(ctx, id, x, y, t, p, state) : undefined;
+  ctx.save(); ctx.translate(x, y); skillBell(ctx, t, clamp(p == null ? 0.5 : p, 0, 1)); ctx.restore();
+};
+global.drawUltimateEffect = function (ctx, id, x, y, t, p, state) {
+  if (id !== 'bell') return _o.drawUltimateEffect ? _o.drawUltimateEffect(ctx, id, x, y, t, p, state) : undefined;
+  ctx.save(); ctx.translate(x, y); ultBell(ctx, t, clamp(p == null ? 0.5 : p, 0, 1)); ctx.restore();
+};
+global.warmSpriteCache = function () {
+  var r = _o.warmSpriteCache ? _o.warmSpriteCache() : true;
+  if (!canDoc()) return r;
+  cache('bell-body', 70, 100, paintBody);
+  cache('bell-back', 48, 52, function (x) { paintTempleBell(x, 32, 36, 0); });
+  cache('bell-back-lit', 48, 52, function (x) { paintTempleBell(x, 32, 36, 0.25); });
+  cache('bell-giant', 190, 220, function (x) { paintTempleBell(x, 150, 170, 0); });
+  cache('bell-wave', 40, 36, paintWave);
+  return r;
+};
+global.BELL_SPRITES = { suck: suck, tollWave: tollWave, drawBell: drawBell, paintTempleBell: paintTempleBell };
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
 <script data-src="code/character_new.js">
 /**
  * 三境弹幕 · 新角色「鸣雷·岚」（雷鼓巫女）
@@ -14597,12 +15048,12 @@ global.NC_BOSS_FX = global.NC_BOSS_FX || {};
  *   1) 追加到 CHARACTERS（balance.js）
  *   2) 注册 CHAR_HOOKS.storm —— game.js 在普攻 / 主动 / 大招 / 命中 / 擦弹 / 每帧 / 绘制时调用
  * 设计（数值为 1 倍难度，伤害随难度 damageMult 放大）：
- *   普攻「雷针」 5 发/秒 × 3.6 伤，直线高速。
+ *   普攻「雷针」 5 发/秒 × 4.4 伤（v2：3.6→4.4），直线高速。
  *   被动「风势」 持续移动 1 秒进入风势：每次普攻额外射出 2 枚风针（各 35% 伤害），移速 +8%；停下 0.5 秒解除。
  *   被动「引雷」 雷针 / 风针命中 Boss 叠 1 层雷印（上限 12）；擦弹也叠 1 层，擦弹回能 ×1.3；3 秒没命中每秒 −2 层。
- *   主动「落雷」 冷却 10 秒：引落雷劈向 Boss，30 + 6 × 雷印层数伤害（满层 102），消耗全部雷印；
+ *   主动「落雷」 冷却 8.5 秒：引落雷劈向 Boss，40 + 7.5 × 雷印层数伤害（满层 130），消耗全部雷印；
  *               同时雷鼓震荡清除自身 110px 内敌弹。锁血闸门期间劈向最近的闸门目标。
- *   大招「雷霆万钧」 1.6 秒内 8 道天雷劈 Boss（共 160 伤），每道清除一条 34px 宽的竖向弹道，
+ *   大招「雷霆万钧」 1.6 秒内 8 道天雷劈 Boss（共 210 伤），每道清除一条 34px 宽的竖向弹道，
  *               释放瞬间清除自身 220px 内敌弹，全程无敌 1.6 秒。
  */
 (function (global) {
@@ -14613,24 +15064,24 @@ var STORM = {
   name: '鸣雷·岚',
   title: '雷鼓巫女',
   style: '游走叠印 · 落雷引爆',
-  speed: 300,
+  speed: 310,
   hitboxRadius: 4,
   hp: 10,
   palette: { primary: '#4FA3FF', secondary: '#F2EEFF', dark: '#161A3A', accent: '#FFE45C', glow: 'rgba(110,180,255,0.6)' },
   visual: '白羽织 + 靛蓝袴的巫女，背后一圈六面小太鼓（雷鼓环）缓缓旋转，鼓间跳着电弧；双手握鼓槌，槌头发金光。移动时身侧出现风痕，雷印满层时鼓面亮蓝。',
-  normal: { name: '雷针', type: 'needle', fireRate: 5, damage: 3.6, sideFrac: 0.35, desc: '每秒 5 发高速雷针，直线命中。风势中每发额外带 2 枚斜向风针（各 35% 伤害）。' },
-  active: { name: '落雷', cooldown: 10, baseDamage: 30, perMark: 6, maxMarks: 12, clearRadius: 110,
-    desc: '引落雷劈 Boss：30 + 6 × 雷印（满 12 层 102 伤），消耗雷印；雷鼓震荡清掉身边 110px 敌弹。锁血时劈最近的闸门目标。' },
+  normal: { name: '雷针', type: 'needle', fireRate: 5, damage: 4.4, sideFrac: 0.35, desc: '每秒 5 发高速雷针 × 4.4 伤，直线命中。风势中每发额外带 2 枚斜向风针（各 35% 伤害）。' },
+  active: { name: '落雷', cooldown: 8.5, baseDamage: 40, perMark: 7.5, maxMarks: 12, clearRadius: 110,
+    desc: '引落雷劈 Boss：40 + 7.5 × 雷印（满 12 层 130 伤），消耗雷印；雷鼓震荡清掉身边 110px 敌弹。锁血时劈最近的闸门目标。' },
   passives: [
     { name: '风势', desc: '持续移动 1 秒进入风势：普攻多 2 枚风针、移速 +8%；停下 0.5 秒解除。越敢走位，输出越高。' },
     { name: '引雷', desc: '雷针 / 风针命中 Boss 叠 1 层雷印（最多 12 层）；擦弹也叠 1 层，擦弹回能 ×1.3；3 秒没命中每秒 −2 层。' }
   ],
-  ult: { name: '雷霆万钧', damage: 160, strikes: 8, duration: 1.6, invuln: 1.6, clearRadius: 220,
-    desc: '1.6 秒内 8 道天雷劈 Boss（共 160 伤），每道清掉一条竖向弹道；释放瞬间清除身边 220px 敌弹，全程无敌。' },
+  ult: { name: '雷霆万钧', damage: 210, strikes: 8, duration: 1.6, invuln: 1.6, clearRadius: 220,
+    desc: '1.6 秒内 8 道天雷劈 Boss（共 210 伤），每道清掉一条竖向弹道；释放瞬间清除身边 220px 敌弹，全程无敌。' },
   tips: '边走边打保持风势，雷印叠满 12 层再放落雷；落雷的震荡能当小清屏用，被包围时提前放。',
   strengths: '走位越多伤害越高，主动技兼顾爆发与自保，擦弹叠印回能快。',
   weaknesses: '站桩时只有基础雷针，伤害偏低；落雷要攒层，过早放收益差；没有长时间无敌。',
-  sim: { normalDps: 18, uptimeFactor: 1.0, pressureSens: 1.05, weakApply: 1.0, grazeMult: 1.3, hitMult: 1.05 }
+  sim: { normalDps: 22, uptimeFactor: 1.0, pressureSens: 1.05, weakApply: 1.0, grazeMult: 1.3, hitMult: 1.05 }
 };
 
 if (global.CHARACTERS && global.CHARACTERS.push) {
@@ -14772,6 +15223,373 @@ global.STORM_CHARACTER = STORM;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
+<script data-src="code/character_bell.js">
+/**
+ * 三境弹幕 · 第 7 名角色「梵钟·铎」（金钟武僧）—— 吞弹重甲 · 蓄罡爆发
+ * ES2017 · 无模块。载入顺序：balance.js / character_new.js 之后，game.js 之前。
+ *   1) 追加到 CHARACTERS
+ *   2) 注册 CHAR_HOOKS.bell（game.js 在普攻 / 主动 / 大招 / 受伤 / 擦弹 / 每帧 / 绘制 / HUD 时调用）
+ *   3) 包装 GameAudio.sfx：bell 专属音效（钟鸣、吞弹、破钟、梵钟落地）全部程序合成
+ *
+ * 设计要点（1 倍难度基础值，伤害随难度 damageMult 放大；详见 design/new_char2.md）：
+ *   被动「金钟罩」 钟甲耐久 100：被弹 / 撞击时先扣钟甲（每点伤害 34），不掉血，仅 0.5 秒无敌（普通受伤 3 秒）。
+ *                 钟甲 < 34 时「钟裂」，伤害直接打到生命。5 秒没被打中后每秒回 2 点（每级难度 −4%，最低 55%）。
+ *                 噩梦模式：钟甲上限 × nightmareShieldMult（I 0.75 / II 0.6 / III 0.5），回复 × 其平方。
+ *   被动「吞罡」   钟甲挡下一击 +18 罡气，擦弹 +3，镇钟吞弹每颗 +4（上限 100）。
+ *                 罡气越满普攻越痛：每点 +0.3%（满 100 = +30%）。
+ *   普攻「钟音掌」 每秒 3.4 道宽音波 × 11 伤（判定半径 13，穿不透）；音波 420px 外衰减为 70%。
+ *   主动「镇钟」   冷却 9 秒：原地沉身 1 秒（移速 −60%），身周 84px 内的圆形敌弹全部被吞下（激光吞不了），
+ *                 每颗 +4 罡气、+1 钟甲（单次最多 30 颗 / 回 20 钟甲）；结束时一记「钟鸣」轰向 Boss：50 + 1.2 × 罡气（满 170），
+ *                 消耗全部罡气，同时震散身边 140px 敌弹。锁血闸门期间轰最近的闸门目标。
+ *   大招「梵钟覆世」 巨钟从天而降罩住自己 1.8 秒：全程无敌，钟内 240px 敌弹持续吞噬，钟甲回复一半上限，罡气 +40；
+ *                 结束时巨钟震响，对 Boss 200 伤并清掉 300px 内敌弹。
+ *   代价：移速 235（并列最慢）、判定半径 5.5（并列最大）、擦弹回能 ×0.8、钟甲挡伤后只有 0.5 秒无敌（连段弹会连扣）。
+ */
+(function (global) {
+'use strict';
+
+var BELL = {
+  id: 'bell',
+  name: '梵钟·铎',
+  title: '金钟武僧',
+  style: '吞弹重甲 · 蓄罡爆发',
+  speed: 235,
+  hitboxRadius: 5.5,
+  hp: 10,
+  palette: { primary: '#D9A441', secondary: '#9A2E1F', dark: '#24150C', accent: '#FFE7A0', glow: 'rgba(255,196,90,0.55)' },
+  visual: '魁梧的武僧，赤褐袈裟斜披在青铜鳞甲外，胸前一串鸽蛋大的檀木佛珠；身后悬着一口带蒲牢钮的青铜梵钟，钟身铸满经文，随步伐轻摆。双拳缠金色护腕，出掌时掌心推出层层金色音波。钟甲完好时身周罩着一层半透明的金色钟形光罩，受击会裂开再慢慢愈合。',
+  normal: { name: '钟音掌', type: 'wave', fireRate: 3.4, damage: 11, range: 420, farMult: 0.7, waveRadius: 13, desc: '每秒 3.4 道宽音波 × 11 伤；420px 内全额，更远衰减为 70%。罡气每点再 +0.3% 伤害。' },
+  active: { name: '镇钟', cooldown: 9, stance: 1.0, stanceMoveMult: 0.4, eatRadius: 84, eatCap: 30, qiPerBullet: 4, armorPerBullet: 1, armorCap: 20,
+    baseDamage: 50, perQi: 1.2, clearRadius: 140,
+    desc: '沉身 1 秒（移速 −60%），吞下身周 84px 内的圆形敌弹（每颗 +4 罡气、+1 钟甲，单次最多回 20）；随后钟鸣轰 Boss：50 + 1.2 × 罡气（满 170），消耗罡气并震散身边 140px 敌弹。' },
+  passives: [
+    { name: '金钟罩', desc: '钟甲 100：被打中时先扣钟甲（每次 34），不掉血、只给 0.5 秒无敌；钟甲不足 34 时钟裂，伤害打到生命。5 秒没受击后每秒回 2。' },
+    { name: '吞罡', desc: '钟甲挡下一击 +18 罡气，擦弹 +3，镇钟吞弹每颗 +4（最多 100）。罡气每点让普攻 +0.3%（满 +30%）。' }
+  ],
+  ult: { name: '梵钟覆世', damage: 200, duration: 1.8, invuln: 1.8, eatRadius: 240, qiGain: 40, armorRefill: 0.5, clearRadius: 300,
+    desc: '巨钟从天而降罩住自己 1.8 秒：全程无敌并持续吞掉 240px 内敌弹，钟甲立刻回复一半上限、罡气 +40；结束时钟鸣对 Boss 200 伤并清掉 300px 内敌弹。' },
+  armor: { max: 100, hitCost: 34, absorbInvuln: 0.5, regenDelay: 5, regen: 2, regenLevelSlope: 0.04, qiOnAbsorb: 18, qiOnGraze: 3, qiDmgPer: 0.003 },
+  tips: '弹幕最密时开镇钟吃弹攒罡气，满罡再轰；钟甲裂了就先躲 5 秒让它回；巨钟能当紧急回甲用。',
+  strengths: '容错全角色最高：钟甲能连挡 2 次并自动回复，还能把弹幕吃成伤害；满罡时普攻和主动都很痛。',
+  weaknesses: '又大又慢，判定最大；钟甲挡伤后无敌很短，连续弹会连扣；罡气要靠吃弹、挨打、擦弹攒，远距离普攻衰减。',
+  sim: { normalDps: 37.4, uptimeFactor: 1.0, pressureSens: 1.15, weakApply: 1.0, grazeMult: 0.8, hitMult: 1.1 }
+};
+
+if (global.CHARACTERS && global.CHARACTERS.push) {
+  var has = false;
+  for (var i = 0; i < global.CHARACTERS.length; i++) if (global.CHARACTERS[i].id === 'bell') has = true;
+  if (!has) global.CHARACTERS.push(BELL);
+}
+
+/* ------------------------------------------------------------------ */
+/*  运行时状态                                                          */
+/* ------------------------------------------------------------------ */
+function nmMult(api) {
+  var N = api.F.nightmare | 0;
+  return typeof global.nightmareShieldMult === 'function' ? global.nightmareShieldMult(N) : [1, 0.75, 0.6, 0.5][N] || 1;
+}
+function S(api) {
+  var F = api.F, P = F.P;
+  if (!P._bell) {
+    var A = F.C.armor || BELL.armor, m = nmMult(api);
+    var max = Math.round(A.max * m);
+    var lv = F.L || 1;
+    P._bell = {
+      armor: max, armorMax: max, wait: 0, qi: 0, eaten: 0,
+      regen: A.regen * m * m * Math.max(0.55, 1 - A.regenLevelSlope * ((F.nightmare ? 10 : lv) - 1)),
+      crackT: 0, ringT: 0, broken: false, fx: [], wave: [], hitT: 0, ultEaten: 0
+    };
+  }
+  return P._bell;
+}
+function addQi(s, v) { s.qi = Math.max(0, Math.min(100, s.qi + v)); }
+function isRound(b) { return !b.shape || b.shape === 'circle'; }
+/* 吞弹：把半径内的圆形敌弹吸向玩家后消失；返回吞下的数量 */
+function eatBullets(api, x, y, r, cap) {
+  var EB = api.F.EB, n = 0, s = S(api), i, b;
+  for (i = 0; i < EB.length; i++) {
+    b = EB[i];
+    if (b.dead || b.fading || !isRound(b) || b.hitActive === false) continue;
+    var dx = b.x - x, dy = b.y - y;
+    if (dx * dx + dy * dy > (r + (b.radius || 6)) * (r + (b.radius || 6))) continue;
+    b.fading = true; b.fadeT = 0; b.fadeDur = 0.16; b.hitActive = false; b.vx = -dx * 3; b.vy = -dy * 3;
+    if (s.fx.length < 60) s.fx.push({ k: 'suck', x: b.x, y: b.y, t: 0, life: 0.28 });
+    n++;
+    if (cap && n >= cap) break;
+  }
+  return n;
+}
+function strikeTarget(api) {
+  var F = api.F, P = F.P;
+  if (api.isGateMode(F.mech) || api.mechInvuln(F.mech)) {
+    var e = api.nearestEntity(P.x, P.y);
+    if (e) return { entity: e, x: e.x, y: e.y };
+  }
+  var wp = api.callDraw('getBossWeakPoint', [F.bossId, F.boss.x, F.boss.y, F.t, { stun: api.isStun(F.mech), scale: F.boss.scale || 1 }]) || { x: F.boss.x, y: F.boss.y };
+  return { x: wp.x, y: wp.y };
+}
+function sfx(api, n) { api.au('sfx', n); }
+
+var HOOKS = {
+  /* 普攻：宽音波 */
+  fire: function (api, a, dmgM) {
+    var F = api.F, P = F.P, n = F.C.normal;
+    var dx = a.x - P.x, dy = a.y - P.y, d = Math.sqrt(dx * dx + dy * dy);
+    var dmg = n.damage * dmgM * (d > (n.range || 420) ? (n.farMult || 0.7) : 1);
+    api.firePB(P.x, P.y - 16, a.x, a.y, 760, dmg, { r: n.waveRadius || 13, type: 'bell_wave', life: 1.3 });
+    S(api).punch = 0.12;
+    global.__bellShotT = Date.now();
+  },
+  /* 罡气加成作用于普攻（主动 / 大招按自身公式结算，不再吃这个倍率） */
+  damageMult: function (api) {
+    var s = S(api), A = api.F.C.armor || BELL.armor;
+    if (s.noQiMult) return 1;
+    return 1 + (A.qiDmgPer || 0.003) * s.qi;
+  },
+  /* 受伤：钟甲先挡（在开局护盾之后、生命之前） */
+  onHurt: function (api, dmg, src) {
+    var F = api.F, P = F.P, s = S(api), A = F.C.armor || BELL.armor;
+    if (s.armor < A.hitCost) return false;
+    s.armor = Math.max(0, s.armor - A.hitCost * Math.max(1, dmg || 1));
+    s.wait = 0; s.ringT = 0.45; s.crackT = 0.6; s.blocks = (s.blocks || 0) + 1;
+    addQi(s, A.qiOnAbsorb);
+    P.invuln = A.absorbInvuln;
+    api.addText(P.x, P.y - 40, s.armor < A.hitCost ? '钟裂！' : '金钟罩', s.armor < A.hitCost ? '#FF9A6A' : '#FFE7A0', 20, 0.7);
+    api.sparks(P.x, P.y - 6, 16, '#FFD27A', 300);
+    api.addFx('ring', P.x, P.y - 6, { life: 0.35, c: '#FFE7A0', r0: 20, r1: 62 });
+    F.shake = Math.max(F.shake, 0.22);
+    if (s.armor < A.hitCost) { s.broken = true; sfx(api, 'bell_break'); } else sfx(api, 'bell_block');
+    return true;
+  },
+  onGraze: function (api) { addQi(S(api), (api.F.C.armor || BELL.armor).qiOnGraze); },
+  speedMul: function (api) { var P = api.F.P; return P.act && P.act.kind === 'bell' ? (api.F.C.active.stanceMoveMult || 0.4) : 1; },
+  update: function (api, dt) {
+    var F = api.F, P = F.P, s = S(api), A = F.C.armor || BELL.armor, i, w;
+    s.wait += dt;
+    if (s.ringT > 0) s.ringT -= dt;
+    if (s.crackT > 0) s.crackT -= dt;
+    if (s.punch > 0) s.punch -= dt;
+    if (s.wait >= A.regenDelay && s.armor < s.armorMax && !P.ult) {
+      var before = s.armor;
+      s.armor = Math.min(s.armorMax, s.armor + s.regen * dt);
+      if (before < A.hitCost && s.armor >= A.hitCost) { s.broken = false; api.addText(P.x, P.y - 40, '金钟复鸣', '#FFE7A0', 18, 0.8); sfx(api, 'bell_mend'); }
+    }
+    w = 0;
+    for (i = 0; i < s.fx.length; i++) {
+      var f = s.fx[i]; f.t += dt;
+      if (f.k === 'suck') { f.x += (P.x - f.x) * Math.min(1, dt * 14); f.y += (P.y - 8 - f.y) * Math.min(1, dt * 14); }
+      if (f.t < f.life) s.fx[w++] = f;
+    }
+    s.fx.length = w;
+  },
+  useSkill: function (api) {
+    var F = api.F, s = S(api);
+    F.P.act = { kind: 'bell', t: 0, dur: F.C.active.stance || 1, eaten: 0, released: false };
+    s.eatSfxT = 0;
+    return true;
+  },
+  updateSkill: function (api, dt, a) {
+    var F = api.F, P = F.P, A = F.C.active, s = S(api);
+    if (a.released) return;
+    if (a.t < a.dur) {
+      var room = (A.eatCap || 30) - a.eaten;
+      if (room > 0) {
+        var n = eatBullets(api, P.x, P.y, A.eatRadius || 84, room);
+        if (n) {
+          a.eaten += n;
+          addQi(s, n * (A.qiPerBullet || 4));
+          var ag = Math.min(n * (A.armorPerBullet || 1), Math.max(0, (A.armorCap || 20) - (a.armorGain || 0)));
+          a.armorGain = (a.armorGain || 0) + ag;
+          s.armor = Math.min(s.armorMax, s.armor + ag);
+          if (s.broken && s.armor >= F.C.armor.hitCost) s.broken = false;
+          if (F.t - (s.eatSfxT || 0) > 0.09) { s.eatSfxT = F.t; sfx(api, 'bell_eat'); }
+        }
+      } else eatBullets(api, P.x, P.y, (A.eatRadius || 84) * 0.6, 0); /* 吃满后仍挡住贴身弹，但不再计罡气 */
+      return;
+    }
+    /* 钟鸣：结算 */
+    a.released = true;
+    var tg = strikeTarget(api), qi = s.qi;
+    var dmg = ((A.baseDamage || 36) + (A.perQi || 1.1) * qi) * (a.dm || 1);
+    s.noQiMult = true;
+    if (tg.entity) { api.mechProj(F.mech, { x: tg.x, y: tg.y, radius: 40, damage: dmg * 0.8, piercing: true }); api.processMechEvents(); }
+    else api.hitBoss(dmg, tg.x, tg.y, { r: 34 });
+    s.noQiMult = false;
+    s.qi = 0;
+    s.wave.push({ x0: P.x, y0: P.y - 14, x1: tg.x, y1: tg.y, t: 0, life: 0.45, big: qi >= 80 });
+    api.clearRadius(P.x, P.y, A.clearRadius || 140);
+    api.addFx('ring', P.x, P.y, { life: 0.4, c: '#FFD27A', r0: 30, r1: A.clearRadius || 140 });
+    api.sparks(tg.x, tg.y, 24, '#FFE7A0', 380);
+    if (qi >= 80) api.addText(tg.x, tg.y + 46, '满罡钟鸣 ' + Math.round(dmg), '#FFD27A', 26, 1.0);
+    else if (a.eaten > 0) api.addText(P.x, P.y - 48, '吞弹 ×' + a.eaten, '#FFE7A0', 18, 0.8);
+    F.shake = Math.max(F.shake, qi >= 80 ? 0.35 : 0.2);
+    sfx(api, 'bell_toll');
+  },
+  useUlt: function (api) {
+    var F = api.F, P = F.P, U = F.C.ult, s = S(api);
+    P.ult = { kind: 'bell', t: 0, dur: U.duration || 1.8, dm: F.ps.damageMult || 1, landed: false, rung: false };
+    P.invuln = Math.max(P.invuln, U.invuln || 1.8);
+    s.ultEaten = 0;
+    return true;
+  },
+  updateUlt: function (api, dt, u) {
+    var F = api.F, P = F.P, U = F.C.ult, s = S(api);
+    if (!u.landed && u.t >= 0.32) {
+      u.landed = true;
+      s.armor = Math.min(s.armorMax, s.armor + s.armorMax * (U.armorRefill || 0.5)); s.broken = s.armor < F.C.armor.hitCost; s.wait = 0;
+      addQi(s, U.qiGain || 40);
+      F.shake = Math.max(F.shake, 0.45);
+      api.addFx('ring', P.x, P.y, { life: 0.5, c: '#FFE7A0', r0: 40, r1: U.eatRadius || 240 });
+      api.sparks(P.x, P.y + 20, 30, '#FFD27A', 420);
+      sfx(api, 'bell_land');
+    }
+    if (u.landed && !u.rung) s.ultEaten += eatBullets(api, P.x, P.y, U.eatRadius || 240, 0);
+    if (!u.rung && u.t >= u.dur - 0.05) {
+      u.rung = true;
+      var tg = strikeTarget(api), dmg = (U.damage || 150) * (u.dm || 1);
+      s.noQiMult = true;
+      if (tg.entity) { api.mechProj(F.mech, { x: tg.x, y: tg.y, radius: 50, damage: dmg * 0.8, piercing: true }); api.processMechEvents(); }
+      else api.hitBoss(dmg, tg.x, tg.y, { r: 50 });
+      s.noQiMult = false;
+      api.clearRadius(P.x, P.y, U.clearRadius || 300);
+      s.wave.push({ x0: P.x, y0: P.y - 30, x1: tg.x, y1: tg.y, t: 0, life: 0.6, big: true });
+      api.addFx('ring', P.x, P.y, { life: 0.6, c: '#FFD27A', r0: 60, r1: U.clearRadius || 300 });
+      if (s.ultEaten > 0) api.addText(P.x, P.y - 70, '梵钟吞弹 ×' + s.ultEaten, '#FFE7A0', 20, 1.0);
+      F.shake = Math.max(F.shake, 0.5);
+      sfx(api, 'bell_toll_big');
+    }
+  },
+  charState: function (api, st) {
+    var s = S(api), P = api.F.P, A = api.F.C.armor || BELL.armor;
+    st.bellArmor = s.armorMax ? s.armor / s.armorMax : 0;
+    st.bellBroken = s.armor < A.hitCost;
+    st.bellRing = s.ringT > 0 ? s.ringT / 0.45 : 0;
+    st.bellCrack = s.crackT > 0 ? s.crackT / 0.6 : 0;
+    st.qi = s.qi / 100;
+    st.stance = P.act && P.act.kind === 'bell' && !P.act.released ? Math.min(1, P.act.t / P.act.dur) : 0;
+    st.punch = s.punch > 0 ? s.punch / 0.12 : 0;
+    st.ultP = P.ult && P.ult.kind === 'bell' ? Math.min(1, P.ult.t / P.ult.dur) : -1;
+    st.charged = s.qi >= 100;
+  },
+  hudInfo: function (api) { var s = S(api); return s.armor < (api.F.C.armor || BELL.armor).hitCost ? '  钟裂' : ''; },
+  /* HUD：钟甲（金，34 一格刻度）+ 罡气（赤金）两条，宽度跟随各端布局 */
+  drawHud: function (api, ctx, x, y, w, t) {
+    var s = S(api), A = api.F.C.armor || BELL.armor;
+    w = Math.max(100, Math.min(230, w || 200));
+    var bh = 9;
+    ctx.save();
+    ctx.font = '700 12px "PingFang SC",sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    function bar(yy, frac, c0, c1, label, val, glow) {
+      ctx.fillStyle = 'rgba(8,6,16,0.75)'; ctx.fillRect(x + 34, yy - bh / 2 - 2, w - 34 + 2, bh + 4);
+      var g = ctx.createLinearGradient(x + 35, 0, x + w, 0); g.addColorStop(0, c0); g.addColorStop(1, c1);
+      ctx.fillStyle = g; ctx.fillRect(x + 35, yy - bh / 2, (w - 34) * Math.max(0, Math.min(1, frac)), bh);
+      if (glow) { ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.25 * Math.sin(t * 10)) + ')'; ctx.fillRect(x + 35, yy - bh / 2, (w - 34) * frac, bh); }
+      ctx.fillStyle = '#EADFC8'; ctx.fillText(label, x, yy);
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '700 10px sans-serif'; ctx.fillText(val, x + w - 2, yy + 0.5);
+      ctx.textAlign = 'left'; ctx.font = '700 12px "PingFang SC",sans-serif';
+    }
+    var broken = s.armor < A.hitCost;
+    bar(y, s.armorMax ? s.armor / s.armorMax : 0, broken ? '#8A4A2A' : '#B07A2A', broken ? '#C26A3A' : '#FFE7A0', '钟甲', Math.floor(s.armor) + '/' + s.armorMax, false);
+    /* 每 34 一格的刻度：一眼看出还能挡几下 */
+    ctx.fillStyle = '#140c1c';
+    for (var k = A.hitCost; k < s.armorMax; k += A.hitCost) ctx.fillRect(x + 35 + (w - 34) * k / s.armorMax - 1, y - bh / 2, 2, bh);
+    if (broken) { ctx.fillStyle = 'rgba(255,120,80,' + (0.5 + 0.4 * Math.sin(t * 8)) + ')'; ctx.fillText('裂', x + 23, y); }
+    bar(y + 15, s.qi / 100, '#9A2E1F', '#FFB04A', '罡气', Math.floor(s.qi), s.qi >= 100);
+    ctx.restore();
+    return 30;
+  },
+  drawOver: function (api, ctx, t) {
+    var s = S(api), SP = global.BELL_SPRITES, i;
+    if (!SP) return;
+    for (i = 0; i < s.fx.length; i++) SP.suck(ctx, s.fx[i], t);
+    var w = 0;
+    for (i = 0; i < s.wave.length; i++) {
+      var f = s.wave[i]; f.t += 1 / 60;
+      SP.tollWave(ctx, f, t);
+      if (f.t < f.life) s.wave[w++] = f;
+    }
+    s.wave.length = w;
+  }
+};
+global.CHAR_HOOKS = global.CHAR_HOOKS || {};
+global.CHAR_HOOKS.bell = HOOKS;
+global.BELL_CHARACTER = BELL;
+
+/* ------------------------------------------------------------------ */
+/*  专属音效：包装 GameAudio.sfx（程序合成，走 GameAudio 的音量设置）     */
+/* ------------------------------------------------------------------ */
+function bellVoice(ac, out, t, f0, dur, amp) {
+  /* 梵钟：基音 + 非整数泛音（铜钟的 hum / prime / tierce / quint / nominal） */
+  var parts = [[0.5, 0.5], [1, 1], [1.183, 0.55], [1.506, 0.35], [2, 0.4], [2.74, 0.18], [3.76, 0.1]];
+  for (var i = 0; i < parts.length; i++) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f0 * parts[i][0];
+    o.detune.value = (i % 2 ? 4 : -3);
+    var a = amp * parts[i][1], d = dur * (1.2 - i * 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.15, d));
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + Math.max(0.2, d) + 0.05);
+  }
+}
+function thud(ac, out, t, f, dur, amp) {
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f * 0.35), t + dur);
+  g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+}
+function noiseBurst(ac, out, t, dur, amp, freq) {
+  var len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = 1.4; g.gain.value = amp;
+  s.connect(f); f.connect(g); g.connect(out); s.start(t);
+}
+var BELL_SFX = {
+  skill_bell: function (ac, o, t) { thud(ac, o, t, 140, 0.3, 0.35); bellVoice(ac, o, t, 196, 0.6, 0.05); },
+  ult_bell: function (ac, o, t) { noiseBurst(ac, o, t, 0.35, 0.12, 600); bellVoice(ac, o, t + 0.05, 130.8, 1.2, 0.05); },
+  bell_block: function (ac, o, t) { bellVoice(ac, o, t, 392, 0.9, 0.07); thud(ac, o, t, 180, 0.12, 0.25); },
+  bell_break: function (ac, o, t) { bellVoice(ac, o, t, 311, 0.5, 0.07); noiseBurst(ac, o, t, 0.25, 0.22, 3200); thud(ac, o, t, 120, 0.2, 0.3); },
+  bell_mend: function (ac, o, t) { bellVoice(ac, o, t, 523, 0.7, 0.04); bellVoice(ac, o, t + 0.12, 659, 0.7, 0.03); },
+  bell_eat: function (ac, o, t) { var x = ac.createOscillator(), g = ac.createGain(); x.type = 'triangle'; x.frequency.setValueAtTime(900, t); x.frequency.exponentialRampToValueAtTime(260, t + 0.08); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1); x.connect(g); g.connect(o); x.start(t); x.stop(t + 0.12); },
+  bell_toll: function (ac, o, t) { thud(ac, o, t, 110, 0.5, 0.45); bellVoice(ac, o, t, 146.8, 1.6, 0.08); noiseBurst(ac, o, t, 0.12, 0.1, 900); },
+  bell_toll_big: function (ac, o, t) { thud(ac, o, t, 80, 0.9, 0.55); bellVoice(ac, o, t, 98, 2.6, 0.1); bellVoice(ac, o, t + 0.02, 146.8, 2.0, 0.05); noiseBurst(ac, o, t, 0.3, 0.14, 700); },
+  bell_land: function (ac, o, t) { thud(ac, o, t, 70, 0.6, 0.6); noiseBurst(ac, o, t, 0.4, 0.2, 400); bellVoice(ac, o, t + 0.03, 110, 1.4, 0.06); },
+  shoot_bell: function (ac, o, t) { thud(ac, o, t, 260, 0.08, 0.12); bellVoice(ac, o, t, 587, 0.18, 0.012); }
+};
+var _bellOut = null;
+function bellOut(GA, ac) {
+  if (_bellOut && _bellOut.context === ac) return _bellOut;
+  _bellOut = ac.createGain(); _bellOut.connect(ac.destination);
+  return _bellOut;
+}
+function wrapAudio() {
+  var GA = global.GameAudio;
+  if (!GA || GA._bellWrapped || typeof GA.sfx !== 'function') return !!(GA && GA._bellWrapped);
+  var orig = GA.sfx;
+  GA.sfx = function (name, opts) {
+    var n = String(name || '');
+    if (n === 'shoot' && global.__bellShotT && Date.now() - global.__bellShotT < 60) n = 'shoot_bell';
+    var fn = BELL_SFX[n];
+    if (!fn) return orig.apply(this, arguments);
+    try {
+      var ac = GA._ctx && GA._ctx();
+      if (!ac || ac.state === 'closed') return;
+      var v = GA.getVolumes ? GA.getVolumes() : { master: 1, sfx: 1, muted: false };
+      if (v.muted) return;
+      var out = bellOut(GA, ac);
+      out.gain.value = Math.max(0, Math.min(1.5, (v.master == null ? 1 : v.master) * (v.sfx == null ? 1 : v.sfx)));
+      fn(ac, out, ac.currentTime + 0.005);
+    } catch (e) { /* 音频失败不影响游戏 */ }
+  };
+  GA._bellWrapped = true;
+  global.BELL_SFX = BELL_SFX;
+  return true;
+}
+if (!wrapAudio() && typeof global.addEventListener === 'function') global.addEventListener('load', wrapAudio);
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+
 <script data-src="code/character_sakura.js">
 /* 高·桂琪：樱花残影引走锁定，本体仍正常参与战斗和碰撞。 */
 (function (global) {
@@ -17537,7 +18355,9 @@ function buildCharCards() {
   var box = $('charCards'), L = charList(), i, c, el, cv, col;
   box.innerHTML = '';
   charCanvases = [];
+  box.classList.toggle('six', L.length > 5);
   box.classList.toggle('seven', L.length > 6);
+  box.classList.toggle('eight', L.length > 7);
   for (i = 0; i < L.length; i++) {
     c = L[i];
     col = (c.palette && c.palette.primary) || '#fff';
@@ -17547,7 +18367,7 @@ function buildCharCards() {
     el.setAttribute('data-id', c.id);
     var dps = c.sim ? (c.sim.normalDps + (c.sim.droneDps || 0)) : 25;
     el.innerHTML = '<canvas width="412" height="300"></canvas><div class="nm">' + c.name + '</div><div class="st">' + (c.style || '') + '</div>' +
-      '<div class="bars">' + statBar('速度', (c.speed - 180) / 170, col) + statBar('输出', dps / 38, col) + statBar('判定', 1 - (c.hitboxRadius - 3) / 3.5, col) + '</div>';
+      '<div class="bars">' + statBar('速度', (c.speed - 180) / 170, col) + statBar('输出', dps / 52, col) + statBar('判定', 1 - (c.hitboxRadius - 3) / 3.5, col) + '</div>';
     box.appendChild(el);
     cv = el.querySelector('canvas');
     charCanvases.push({ id: c.id, cv: cv, ctx: cv.getContext('2d') });
@@ -18186,7 +19006,7 @@ function hurtPlayer(dmg, src) {
   if (P.invuln > 0 || F.timeStop > 0) return false;
   if (F.SS && SSX().onHurt(F.SS, dmg, src)) { TME('block', { by: 'sub' }); return false; } /* 小技能：护盾 / 虚化 */
   if (F.C.id === 'chrono' && P.rewindCd <= 0) {
-    P.rewindCd = 40;
+    P.rewindCd = F.C.rewindCd || 40;
     var h = P.hist.length ? P.hist[0] : null;
     if (h) { P.x = h.x; P.y = h.y; }
     P.invuln = 1.0;
@@ -18205,6 +19025,7 @@ function hurtPlayer(dmg, src) {
     addText(P.x, P.y - 30, '坚甲', '#C9C1B6', 20); sparks(P.x, P.y, 14, '#ff9a4a'); F.shake = Math.max(F.shake, 0.2);
     au('sfx', 'hit'); return false;
   }
+  var cho = CH('onHurt'); if (cho && cho(NC_API, dmg, src)) { TME('block', { by: 'char' }); return false; } /* 角色自带减伤（梵钟·铎 钟甲） */
   P.hp -= dmg;
   P.invuln = F.ps.hurtInvuln || 3;
   P.hurtFlash = 0.25;
@@ -18761,7 +19582,7 @@ function updateFight(dt) {
   if (F.boss.hurt > 0) F.boss.hurt -= dt;
   if (F.shake > 0) F.shake -= dt;
   if (F.flashW > 0) F.flashW -= dt;
-  if (C.id === 'tank' && P.armor < (P.armorMax != null ? P.armorMax : 2)) { P.armorT += dt; if (P.armorT >= 30) { P.armor++; P.armorT = 0; addText(P.x, P.y - 34, '坚甲 +1', '#C9C1B6', 16); } }
+  if (C.id === 'tank' && P.armor < (P.armorMax != null ? P.armorMax : 2)) { P.armorT += dt; if (P.armorT >= (C.armorRegen || 30)) { P.armor++; P.armorT = 0; addText(P.x, P.y - 34, '坚甲 +1', '#C9C1B6', 16); } }
   P.histT += dt;
   if (P.histT >= 0.05) { P.histT = 0; P.hist.push({ x: P.x, y: P.y }); if (P.hist.length > 10) P.hist.shift(); }
 
@@ -19142,6 +19963,7 @@ function drawHUD(ctx, t) {
   if (F.C.id === 'chrono') info += P.rewindCd <= 0 ? '  回溯就绪' : '  回溯 ' + Math.ceil(P.rewindCd) + 's';
   var chi = CH('hudInfo'); if (chi) info += chi(NC_API);
   ctx.fillText(info, hx - 6, sy + (P.shields || P.armor ? 38 : 16));
+  var chd2 = CH('drawHud'); if (chd2) { try { chd2(NC_API, ctx, hx - 6, sy + (P.shields || P.armor ? 38 : 16) + 16, HPR * 25 - 4, t); } catch (eH) { if (DEBUG) console.warn(eH); } }
   ctx.restore(); ctx.save(); if (HK !== 1) { ctx.translate(HTX, 0); ctx.scale(HK, HK); ctx.translate(-HTX, 0); }
   /* 计时 */
   ctx.textAlign = 'right'; ctx.font = '800 30px "SF Mono",Menlo,monospace'; ctx.fillStyle = '#fff4d8';
@@ -19422,6 +20244,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 window.addEventListener('load', function () { boot(); layout(); });
 })();
+
 </script>
 </body>
 </html>

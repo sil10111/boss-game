@@ -10,8 +10,9 @@ const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 const gameFile = 'code/game.js';
 const modules = new Set([
   'art/sprites.js', 'code/balance.js', 'code/patterns.js', 'code/boss_mechanics.js',
-  'code/balance_new.js', 'art/sprites_new.js', 'code/character_new.js', 'code/character_sakura.js',
-  'code/patterns_new.js', 'code/mechanics_new.js', 'code/stages_new.js', gameFile
+  'code/balance_new.js', 'art/sprites_new.js', 'art/sprites_bell.js', 'code/character_new.js',
+  'code/character_bell.js', 'code/character_sakura.js', 'code/patterns_new.js', 'code/mechanics_new.js',
+  'code/stages_new.js', gameFile
 ]);
 const ctx = vm.createContext({
   console, location: { search: '?tm=0' }, addEventListener() {},
@@ -58,6 +59,21 @@ test('Sakura appears in the roster and has its own balance and sprite data', () 
   assert.equal(f.P.maxHp, 9);
   assert.equal(f.C.speed, 315);
   assert.equal(f.P.skillMax, 12);
+});
+
+test('Upstream Bell and Sakura are separately selectable with their own hooks', () => {
+  const roster = Array.from(ctx.CHARACTERS, c => c.id);
+  assert.equal(roster.filter(id => id === 'bell').length, 1);
+  assert.ok(roster.indexOf('bell') < roster.indexOf('sakura'));
+  const bell = fight('bell');
+  assert.equal(bell.C.name, '梵钟·铎');
+  assert.equal(bell.P.skillMax, 9);
+  const hp = bell.P.hp;
+  bell.EB.push({ x: bell.P.x, y: bell.P.y, vx: 0, vy: 0, hitActive: true, radius: 6 });
+  game.updateFight(0);
+  assert.equal(bell.P.hp, hp, 'Bell still absorbs contact damage with armor');
+  assert.equal(bell.P._bell.armor, 66);
+  assert.equal(api.activeDecoy(), null);
 });
 
 test('Veil redirects Boss patterns and homing, then restores live targeting', () => {
