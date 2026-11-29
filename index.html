@@ -4814,6 +4814,10 @@ function _skillHive(ctx, t, p, st) {
 
 /* 磐石壁：上方 120° 岩盾墙 */
 function _skillBastionWall(ctx, t, p, st) {
+  // 修复：起手 p≈0 时 28*rise-5 为负半径，canvas arc 抛 IndexSizeError
+  p = Number(p);
+  if (!(p >= 0)) p = 0;
+  if (p > 1) p = 1;
   var fade = p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
   var rise = Math.min(1, p / 0.2);
   ctx.save();
@@ -4833,7 +4837,7 @@ function _skillBastionWall(ctx, t, p, st) {
   var i;
   for (i = -1; i <= 1; i++) {
     ctx.beginPath();
-    ctx.arc(0, 0, 28 * rise + i * 5, -Math.PI / 3.4, Math.PI / 3.4);
+    ctx.arc(0, 0, Math.max(0.5, 28 * rise + i * 5), -Math.PI / 3.4, Math.PI / 3.4);
     ctx.strokeStyle = hexAlpha('#FF7A2E', 0.75);
     ctx.lineWidth = 1.6;
     ctx.stroke();
@@ -10978,6 +10982,7 @@ function _spawnGateEntities(ctrl) {
     }
     ctrl.sequence = _makeSequence(ctrl, p.seqLen, 4);
     ctrl.sequenceIndex = 0;
+    _syncShards(ctrl);
   }
 }
 
@@ -10986,6 +10991,7 @@ function _makeSequence(ctrl, len, n) {
   var last = -1;
   var i;
   var used = [];
+  len = Math.max(1, Math.min(12, Math.round(Number(len) || n)));
   for (i = 0; i < n; i++) used.push(i);
   for (i = used.length - 1; i > 0; i--) {
     var j = Math.floor(_rand(ctrl) * (i + 1));
@@ -11004,6 +11010,37 @@ function _makeSequence(ctrl, len, n) {
     last = pick;
   }
   return seq;
+}
+
+/**
+ * 蚀片状态同步（修复：序列长度 > 4 时重复用到的蚀片被永久封印导致卡关）。
+ * 规则：蚀片永不销毁。一枚蚀片只有在「已完成的步骤里出现过、且剩余步骤不再需要它」时才显示为已封印；
+ * 当前期望的蚀片一定处于可击打状态（满血重新武装），保证序列总能完成。
+ */
+function _syncShards(ctrl) {
+  if (ctrl.bossId !== 'eclipse') return;
+  var seq = ctrl.sequence || [];
+  var si = Math.max(0, Math.min(ctrl.sequenceIndex, seq.length));
+  ctrl.sequenceIndex = si;
+  var i, j, e;
+  for (i = 0; i < ctrl.entities.length; i++) {
+    e = ctrl.entities[i];
+    if (e.type !== 'eclipse_shard') continue;
+    e.alive = true;
+    var doneBefore = false;
+    var neededLater = false;
+    for (j = 0; j < si; j++) if (seq[j] === e.idx) doneBefore = true;
+    for (j = si; j < seq.length; j++) if (seq[j] === e.idx) neededLater = true;
+    var wasCompleted = !!e.completed;
+    e.completed = doneBefore && !neededLater;
+    if (!e.completed && e.hp <= 0) {
+      e.hp = e.maxHp;
+      if (doneBefore) e.rearm = 0.6; // 闪光：该蚀片重新武装，稍后还要再打
+    } else if (e.completed) {
+      e.hp = 0;
+    }
+    if (wasCompleted && !e.completed) e.hp = e.maxHp;
+  }
 }
 
 function _enterGate(ctrl, world) {
@@ -11080,17 +11117,9 @@ function _resolveFail(ctrl, world) {
   }
   _hitPlayer(ctrl, world, ctrl.params.failDamage, 'gate_fail', zone);
 
-  if (ctrl.bossId === 'eclipse' && ctrl.sequenceIndex > 0) {
-    ctrl.sequenceIndex -= 1;
-    var back = ctrl.sequence[ctrl.sequenceIndex];
-    var i;
-    for (i = 0; i < ctrl.entities.length; i++) {
-      if (ctrl.entities[i].idx === back) {
-        ctrl.entities[i].completed = false;
-        ctrl.entities[i].hp = ctrl.entities[i].maxHp;
-        ctrl.entities[i].alive = true;
-      }
-    }
+  if (ctrl.bossId === 'eclipse') {
+    if (ctrl.sequenceIndex > 0) ctrl.sequenceIndex -= 1;
+    _syncShards(ctrl);
   }
 
   ctrl.mode = 'gate';
@@ -11328,14 +11357,15 @@ function mechApplyProjectile(ctrl, proj) {
   if (best.type === 'eclipse_shard' && (ctrl.mode === 'gate' || ctrl.mode === 'intro' || ctrl.mode === 'fail_telegraph')) {
     if (ctrl.mode !== 'gate') return { hit: false, entity: best };
     if (best.completed) return { hit: false, entity: best, consumed: false };
+    if (ctrl.sequenceIndex >= ctrl.sequence.length) return { hit: false, entity: best };
     var expect = ctrl.sequence[ctrl.sequenceIndex];
     if (best.idx === expect) {
       var dead = _hurtEnt(best, dmg);
+      best.alive = true;
       if (dead || best.hp <= 0) {
-        best.completed = true;
-        best.alive = true;
         best.hp = 0;
         ctrl.sequenceIndex += 1;
+        _syncShards(ctrl);
         _flash(ctrl, '印记 ' + ctrl.sequenceIndex + ' / ' + ctrl.sequence.length, 0.5);
         return { hit: true, correct: true, destroyed: true, entity: best, consumed: !proj.piercing };
       }
@@ -11344,17 +11374,8 @@ function mechApplyProjectile(ctrl, proj) {
     if (ctrl.hitLock > 0) return { hit: false, entity: best };
     // 打错：回退一枚已完成的印记
     ctrl.hitLock = 0.4;
-    if (ctrl.sequenceIndex > 0) {
-      ctrl.sequenceIndex -= 1;
-      var backId = ctrl.sequence[ctrl.sequenceIndex];
-      for (i = 0; i < ctrl.entities.length; i++) {
-        if (ctrl.entities[i].idx === backId) {
-          ctrl.entities[i].completed = false;
-          ctrl.entities[i].hp = ctrl.entities[i].maxHp;
-          ctrl.entities[i].alive = true;
-        }
-      }
-    }
+    if (ctrl.sequenceIndex > 0) ctrl.sequenceIndex -= 1;
+    _syncShards(ctrl);
     _flash(ctrl, '顺序错误，印记修复', 0.8);
     return { hit: true, wrong: true, entity: best, consumed: !proj.piercing };
   }
@@ -11430,8 +11451,10 @@ function _updateShard(ctrl, e, dt) {
   e.ox = ctrl._bossX;
   e.oy = ctrl._bossY;
   e.x = e.ox + Math.cos(e.angle) * e.orbitR;
-  e.y = e.oy + Math.sin(e.angle) * e.orbitR * 0.72;
+  e.y = e.oy + Math.sin(e.angle) * e.orbitR * 0.6; // 压扁轨道，避免蚀片飞进顶部 HUD
   if (e.hurt > 0) e.hurt -= dt;
+  if (e.rearm > 0) e.rearm -= dt;
+  e.alive = true;
 }
 
 function _updatePearl(ctrl, e, dt) {
@@ -11874,6 +11897,16 @@ function _drawEntity(ctx, ctrl, e) {
     var stroke = lit || revealing ? '#F4D08A' : '#C8B8F0';
     _diamond(ctx, e.x, e.y, e.r, col, stroke, lit ? 4 : 2);
     if (!e.completed && e.hp < e.maxHp) _hpArc(ctx, e.x, e.y, e.r, e.hp / e.maxHp, '#FF5AA5');
+    if (e.rearm > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, e.rearm / 0.6));
+      ctx.strokeStyle = '#FFF4D0';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + 6 + (1 - e.rearm / 0.6) * 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (e.type === 'eclipse_mirror') {
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -11957,6 +11990,9 @@ function _drawBanner(ctx, ctrl, ui) {
 
 var W = 1194, H = 834;
 var BOSS_HOME_Y = 128;
+/* 每只 Boss 的站位与绘制比例：蚀环瞳本体 320×320，放在 y=128 会顶进顶部血条，下移并缩小 */
+var BOSS_LAYOUT = { lantern: { y: 128, s: 1 }, ray: { y: 128, s: 1 }, eclipse: { y: 182, s: 0.8 } };
+function bossLayout(id) { return BOSS_LAYOUT[id] || { y: BOSS_HOME_Y, s: 1 }; }
 var MAP_BOSS = { sakura: 'lantern', tide: 'ray', ember: 'eclipse' };
 var BOSS_MAP = { lantern: 'sakura', ray: 'tide', eclipse: 'ember' };
 var BOSS_NAMES = { lantern: '晖灯使', ray: '裂潮鳐', eclipse: '蚀环瞳' };
@@ -12578,7 +12614,7 @@ function newFight() {
   F = {
     bossId: bossId, L: L, C: C, dp: dp, ps: ps, bp: bp, maxHp: maxHp, mech: mech, timeline: timeline,
     t: 0, endT: 0, win: false, hitsTaken: 0, grazes: 0, shake: 0, flashW: 0,
-    boss: { x: W / 2, y: BOSS_HOME_Y, hurt: 0, rx: bm ? bm.width * 0.42 : 120, ry: bm ? bm.height * 0.45 : 65, sink: bm && bm.stunSink ? bm.stunSink : 28, takeMove: false, moveT: 0, alpha: 1, scale: 1 },
+    boss: { x: W / 2, y: bossLayout(bossId).y, hurt: 0, rx: (bm ? bm.width * 0.42 : 120) * bossLayout(bossId).s, ry: (bm ? bm.height * 0.45 : 65) * bossLayout(bossId).s, sink: (bm && bm.stunSink ? bm.stunSink : 28) * bossLayout(bossId).s, takeMove: false, moveT: 0, alpha: 1, scale: bossLayout(bossId).s, baseScale: bossLayout(bossId).s },
     P: {
       x: W / 2, y: H * 0.8, r: ps.hitboxRadius || C.hitboxRadius, hp: ps.hp, maxHp: ps.hp, shields: ps.startShields || 0,
       armor: C.id === 'tank' ? 2 : 0, armorT: 0, invuln: 0, hurtFlash: 0, moving: false, still: 0, focus: false,
@@ -12691,7 +12727,7 @@ function enterPhase(p) {
   F.FA.cd = 6;
 }
 function moveBoss(dt) {
-  var b = F.boss, st = F.timeline ? F.timeline.moveStyle : 'sway', t, x0 = W / 2, y0 = BOSS_HOME_Y, sp = F.dp.boss.moveSpeed || 1;
+  var b = F.boss, st = F.timeline ? F.timeline.moveStyle : 'sway', t, x0 = W / 2, y0 = bossLayout(F.bossId).y, sp = F.dp.boss.moveSpeed || 1;
   b.moveT += dt * sp;
   t = b.moveT;
   var tx = b.x, ty = y0;
@@ -12800,7 +12836,7 @@ function hitBoss(amount, x, y, opts) {
   if (F.endT > 0) return 0;
   if (F.timeStop > 0 && !opts.release) { F.stored += amount; addFx('ring', x, y, { life: 0.2, c: '#9FE7FF', r0: 4, r1: 12 }); return 0; }
   var weak = false;
-  var wp = callDraw('getBossWeakPoint', [F.bossId, b.x, b.y, F.t, { stun: isStun(mech) }]);
+  var wp = callDraw('getBossWeakPoint', [F.bossId, b.x, b.y, F.t, { stun: isStun(mech), scale: F.boss.scale || 1 }]);
   if (opts.forceWeak) weak = true;
   else if (wp && hyp(x - wp.x, y - wp.y) <= wp.r + (opts.r || 4)) weak = true;
   var mult = 1;
@@ -12879,7 +12915,7 @@ function aimPoint(fromX, fromY) {
     return { x: e.x + (e._vx || 0) * lead, y: e.y + (e._vy || 0) * lead };
   }
   var b = F.boss;
-  var wp = callDraw('getBossWeakPoint', [F.bossId, b.x, b.y, F.t, { stun: isStun(F.mech) }]);
+  var wp = callDraw('getBossWeakPoint', [F.bossId, b.x, b.y, F.t, { stun: isStun(F.mech), scale: F.boss.scale || 1 }]);
   if (wp) return { x: wp.x, y: wp.y };
   return { x: b.x, y: b.y };
 }
@@ -13019,7 +13055,7 @@ function updateSkill(dt) {
         mechProj(F.mech, { x: tgt.x, y: tgt.y, radius: 30, damage: (A.damage || 120) * a.dm * damageMult(), piercing: true });
         processMechEvents();
       } else {
-        var wp = callDraw('getBossWeakPoint', [F.bossId, F.boss.x, F.boss.y, F.t, { stun: isStun(F.mech) }]) || { x: F.boss.x, y: F.boss.y };
+        var wp = callDraw('getBossWeakPoint', [F.bossId, F.boss.x, F.boss.y, F.t, { stun: isStun(F.mech), scale: F.boss.scale || 1 }]) || { x: F.boss.x, y: F.boss.y };
         tp = { x: wp.x, y: wp.y };
         hitBoss((A.damage || 120) * a.dm * damageMult(), wp.x, wp.y, { forceWeak: true });
       }
@@ -13272,7 +13308,7 @@ function updateFight(dt) {
   var P = F.P, C = F.C, mech = F.mech, i, b;
   if (F.endT > 0) {
     F.endT -= dt;
-    if (F.win) { F.boss.alpha = clamp(F.endT / 2.2, 0, 1); F.boss.scale = 0.6 + 0.4 * F.boss.alpha; }
+    if (F.win) { F.boss.alpha = clamp(F.endT / 2.2, 0, 1); F.boss.scale = (F.boss.baseScale || 1) * (0.6 + 0.4 * F.boss.alpha); }
     if (has('updateBullets')) window.updateBullets(dt, F.EB, F.boss, playerProxy(), BWORLD); else MINI.update(dt, F.EB);
     updateFx(dt);
     if (F.endT <= 0) showResult(F.win);
@@ -13615,6 +13651,10 @@ function drawHUD(ctx, t) {
   var mech = F.mech, P = F.P, i;
   ctx.save();
   ctx.textBaseline = 'alphabetic';
+  /* 顶部 HUD 底板：保证 Boss 光晕 / 大体型 Boss 不会盖住血条文字 */
+  var topG = ctx.createLinearGradient(0, 0, 0, 74);
+  topG.addColorStop(0, 'rgba(6,4,12,0.62)'); topG.addColorStop(1, 'rgba(6,4,12,0)');
+  ctx.fillStyle = topG; ctx.fillRect(W / 2 - 330, 0, 660, 74);
   /* Boss 血条 */
   var bw = 520, bx = W / 2 - bw / 2, by = 34, bh = 15, ratio = clamp(mech.hp / F.maxHp, 0, 1);
   F.trail = F.trail == null ? ratio : Math.max(ratio, F.trail - 0.25 * (1 / 60));
@@ -13693,7 +13733,7 @@ function renderFight(ctx, t) {
   callDraw('drawBoss', [ctx, F.bossId, F.boss.x, F.boss.y, F.timeStop > 0 ? F._stopT || (F._stopT = t) : t, bst]);
   if (F.timeStop <= 0) F._stopT = 0;
   if (isStun(mech)) {
-    var wp = callDraw('getBossWeakPoint', [F.bossId, F.boss.x, F.boss.y, t, { stun: true }]);
+    var wp = callDraw('getBossWeakPoint', [F.bossId, F.boss.x, F.boss.y, t, { stun: true, scale: F.boss.scale || 1 }]);
     if (wp) { ctx.save(); ctx.strokeStyle = 'rgba(255,240,150,' + (0.5 + 0.4 * Math.sin(t * 12)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(wp.x, wp.y, wp.r + 10 + 4 * Math.sin(t * 12), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
   }
   /* 闸门实体 + 横幅 */
@@ -13708,7 +13748,7 @@ function renderFight(ctx, t) {
   if (P.act) {
     var ast = sstate(); ast.scale = 0.9;
     var ax = P.x, ay = P.y;
-    callDraw('drawSkillEffect', [ctx, C.id, ax, ay, t, clamp(P.act.t / P.act.dur, 0.06, 1), ast]);
+    callDraw('drawSkillEffect', [ctx, C.id, ax, ay, t, clamp(P.act.t / P.act.dur, 0, 1), ast]);
     if (P.act.kind === 'chrono') { ctx.save(); ctx.strokeStyle = 'rgba(159,231,255,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(P.x, P.y, C.active.radius || 220, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     if (P.act.kind === 'tank') { ctx.save(); ctx.strokeStyle = 'rgba(255,170,80,0.8)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(P.x, P.y, 70, -Math.PI / 2 - Math.PI / 3, -Math.PI / 2 + Math.PI / 3); ctx.stroke(); ctx.restore(); }
   }
