@@ -4,7 +4,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>window.BUILD_VERSION="v1129-2223";</script>
+<script>window.BUILD_VERSION="v1129-2228";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21017,6 +21017,16 @@ else setTimeout(start, 1500);
 var TC = window.TMCore || null;
 function qp(name) { var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search || ''); return m ? decodeURIComponent(m[1]) : null; }
 var NS = 'sjdm/gewfa2tu8hu3/coop1';
+/* ===== 联机服务器列表（唯一配置点）=====
+ * 按顺序尝试：前面的优先。要加自建服务器就插到最前面，例如 'wss://<域名或IP>:<端口>/mqtt'。
+ * 同一房间的人必须连到同一台服务器（不同服务器之间消息不互通）：连到后面的备用服务器且房间里只有自己时，
+ * 每 15 秒回头试一次第一台。网址参数 ?coopbroker=wss://a,wss://b 可临时覆盖；?tmbroker=… 也会生效（测试用）。 */
+var COOP_BROKERS = ['wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+function coopBrokers() {
+  var q = qp('coopbroker') || qp('tmbroker');
+  if (q && /^wss?:\/\//.test(q)) return q.split(',');
+  return COOP_BROKERS;
+}
 var TESTTAG = qp('cooptest');
 if (TESTTAG && /^[a-z0-9-]{1,24}$/.test(TESTTAG)) NS = 'sjdm/cooptest/' + TESTTAG; else TESTTAG = null;
 var MAXP = 4, STATE_HZ = 20, WORLD_HZ = 15, DC_HZ = 30, STATE_HZ_BG = 8, REV_R = 80, REV_T = 3, BODY_R = 15;
@@ -21208,11 +21218,11 @@ function join(code, nick) {
 }
 function connect() {
   var r = R; if (!r || r.closed || r.cli) return;
-  var bl = TC.CFG.brokers, url = bl[r.brokerIdx % bl.length];
+  var bl = coopBrokers(), url = bl[r.brokerIdx % bl.length];
   var c = r.cli = new BinMQTT(url, { clientId: 'cp' + MID + rid(3), keepalive: 10, timeout: 8000, will: { topic: NS + '/' + r.topic + '/m/' + MID, payload: '', retain: true } });
   c.onconnect = function () {
     if (R !== r) { c.end(); return; }
-    c.ok = true; stat.broker = url.replace(/^wss?:\/\//, '').split(/[:/]/)[0];
+    c.ok = true; r.url = url; stat.broker = url.replace(/^wss?:\/\//, '').split(/[:/]/)[0]; stat.brokerIdx = r.brokerIdx % bl.length;
     c.subscribe(NS + '/' + r.topic + '/#');
     if (r.phase === 'connecting') { r.phase = 'probing'; r.probeT = now(); }
     else if (r.phase === 'lobby' || r.phase === 'play') { pubCard(); if (r.isHost) pubCfg(); }
@@ -21356,6 +21366,13 @@ setInterval(function () {
   if (r.phase === 'lobby' && !r.isHost && r.cfg && t - (r.last[r.cfg.host] || 0) > 7000 && t - r.t0 > 8000) migrate();
   if (r.isHost && r.phase === 'lobby' && !FS) {
     for (var k2 in r.members) if (k2 !== MID && t - (r.last[k2] || 0) > 12000) { clearRetained('m/' + k2); delete r.members[k2]; render(); }
+  }
+  /* 在备用服务器上且房间里只有自己：每 15 秒回头试第一台（朋友多半在那台） */
+  if (r.phase === 'lobby' && !FS && r.brokerIdx % coopBrokers().length !== 0 && aliveMembers().length === 1 && t - (r.prefT || r.t0) > 15000) {
+    r.prefT = t; r.brokerIdx = 0; r.phase = 'connecting'; r.cfg = null; r.members = {}; r.last = {}; r.isHost = false; r.note = '';
+    clearRetained('m/' + MID); clearRetained('cfg');
+    var oc = r.cli; setTimeout(function () { try { oc.end(); } catch (e) {} }, 100);
+    return;
   }
   if (r.phase === 'lobby') renderSoon();
 }, 250);
@@ -22211,8 +22228,8 @@ function render() {
   else if (!R.cli || !R.cli.connected) st = '<i class="wait"></i>正在连接联机服务器…' + (R.note ? ' · ' + esc(R.note) : '');
   else if (R.phase === 'probing') st = '<i class="wait"></i>正在查找房间 ' + esc(R.code) + '…';
   else {
-    var fb = stat.broker && TC && TC.CFG.brokers[0].indexOf(stat.broker) < 0 && !/localhost/.test(stat.broker);
-    st = '<i class="ok"></i>' + (fb ? '<b style="color:#ffd27a">已连接海外备用服务器 ' + esc(stat.broker) + '（较慢）</b>' : '已连接 ' + esc(stat.broker)) + (R.brt ? ' · 服务器 ' + Math.round(R.brt) + 'ms' : '');
+    var fb = stat.brokerIdx > 0;
+    st = '<i class="ok"></i>' + (fb ? '<b style="color:#ffd27a">已连接备用服务器 ' + esc(stat.broker) + '（首选服务器连不上；和朋友不在同一台会互相看不到）</b>' : '已连接 ' + esc(stat.broker)) + (R.brt ? ' · 服务器 ' + Math.round(R.brt) + 'ms' : '');
     if (!R.isHost && R.rtt) st += ' · 到房主 <b style="color:' + latCol(R.rtt) + '">' + (R.path === 'p2p' ? '⚡直连 ' : '中转 ') + Math.round(R.rtt) + 'ms</b>';
     if (R.isHost) { var nd = openPeers().length, nm = Math.max(0, aliveMembers().length - 1); if (nm) st += ' · 直连 ' + nd + '/' + nm; }
   }
