@@ -4,7 +4,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>window.BUILD_VERSION="v1129-1819";</script>
+<script>window.BUILD_VERSION="v1129-1906";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -5870,7 +5870,7 @@ var NIGHTMARE_CLAMP = {
   telegraphMult: 0.60,
   bulletCap: 2800,
   overlapLayers: 2,
-  gateTimerFloor: [0, 12, 8, 7]
+  gateTimerFloor: [0, 12, 10, 9]
 };
 
 var ACTIVE_NIGHTMARE = 0;
@@ -5933,6 +5933,63 @@ function gateTimerFor(level, gateIndex, n) {
     timer = 15;
   }
   return +timer.toFixed(2);
+}
+
+/* ------------------------------------------------------------------ */
+/*  闸门时限保障（见 design/new_content.md「闸门时限」）                 */
+/*  原则：每道闸门的时限 ≥ 最弱角色的理论最短完成时间 × 1.25 + 移动时间。 */
+/*  打血型闸门若最短时间超过「设计时限 / 1.25」，先按比例降低目标血量，    */
+/*  让时限尽量维持原设计（保持紧张感），不够再延长时限。                  */
+/* ------------------------------------------------------------------ */
+var GATE_TIMING = {
+  margin: 1.25,          // 时限 ≥ 最短完成时间 × 1.25 + 移动
+  hitEff: 0.8,           // 实战命中率（移动目标 / 换目标 / 躲弹中断）
+  switchTime: 0.3,       // 每换一个目标的额外耗时（秒）
+  charMult: { storm: 1.35 }, // 风势常驻时的实际普攻倍率（鸣雷·岚边走边打）
+  minSpeedFloor: 200
+};
+/** 最弱角色的「实战闸门 DPS」基值（未乘难度伤害倍率）：min(普攻 + 浮游炮) × 角色修正。 */
+function gateRefBaseDps() {
+  var list = (typeof window !== 'undefined' && window.CHARACTERS) || (typeof CHARACTERS !== 'undefined' ? CHARACTERS : []);
+  var best = Infinity, id = '';
+  for (var i = 0; i < list.length; i++) {
+    var c = list[i], sim = c.sim || {};
+    var d = ((sim.normalDps || 0) + (sim.droneDps || 0)) * (GATE_TIMING.charMult[c.id] || 1);
+    if (d > 0 && d < best) { best = d; id = c.id; }
+  }
+  if (!isFinite(best)) { best = 26; id = 'default'; }
+  return { dps: best, id: id };
+}
+/** 该难度下最弱角色对闸门目标的实战 DPS（已含难度伤害倍率与命中率）。 */
+function gateRefDps(level, nightmare) {
+  var p = getDifficultyParams(level, nightmare);
+  return gateRefBaseDps().dps * p.player.damageMult * GATE_TIMING.hitEff;
+}
+/** 全角色中最慢的移速（站位型闸门的移动时间按它算）。 */
+function gateMinSpeed() {
+  var list = (typeof window !== 'undefined' && window.CHARACTERS) || (typeof CHARACTERS !== 'undefined' ? CHARACTERS : []);
+  var m = Infinity;
+  for (var i = 0; i < list.length; i++) if (list[i].speed > 0 && list[i].speed < m) m = list[i].speed;
+  return Math.max(GATE_TIMING.minSpeedFloor, isFinite(m) ? m : 215);
+}
+/**
+ * 打血型闸门：给定设计时限、总血量、目标数、固定耗时（揭示 / 等待开口等）、可打窗口占比，
+ * 返回 { hpScale, minTime, timer }：hpScale ≤ 1 是对目标血量的缩放。
+ */
+function gateFitHp(designTimer, totalHp, targets, fixedTime, avail, refDps, travel) {
+  var M = GATE_TIMING.margin, sw = (targets || 1) * GATE_TIMING.switchTime + (fixedTime || 0), tr = travel || 0;
+  var eff = refDps * (avail || 1);
+  var budget = (designTimer - tr) / M - sw;          // 设计时限内允许的纯输出时间
+  var need = totalHp / eff, scale = 1;
+  if (need > budget && budget > 0.5) { scale = budget / need; need = budget; }
+  var minTime = need + sw;
+  var needT = minTime * M + tr, timer = needT <= designTimer ? designTimer : Math.ceil(needT * 10) / 10;
+  return { hpScale: scale, minTime: +minTime.toFixed(2), timer: +timer.toFixed(2) };
+}
+/** 非打血型闸门（站位 / 充能）：时限 = max(设计, 最短 × 1.25 + 移动)。 */
+function gateFitTime(designTimer, minTime, travel) {
+  var needT = minTime * GATE_TIMING.margin + (travel || 0);
+  return +(needT <= designTimer ? designTimer : Math.ceil(needT * 10) / 10).toFixed(2);
 }
 
 /**
@@ -11485,6 +11542,15 @@ function getGateParams(bossId, level, gateIndex) {
     if (N) out.p3Channel = +Math.max(4.0, out.p3Channel / (pack && pack.factor || 1)).toFixed(2);
     out.p3Cooldown = 18;
   }
+  /* 时限保障：最弱角色也能在时限内完成（最短完成时间 × 1.25），必要时先降目标血量 */
+  if (typeof gateFitHp === 'function' && typeof gateRefDps === 'function') {
+    var nT = bossId === 'eclipse' ? out.seqLen : out.count;
+    var fit = gateFitHp(out.timer, nT * out.unitHp, nT, 0, 1, gateRefDps(L, N), 0);
+    if (fit.hpScale < 1) out.unitHp = Math.max(1, Math.floor(out.unitHp * fit.hpScale));
+    out.designTimer = out.timer;
+    out.timer = fit.timer;
+    out.minTime = fit.minTime;
+  }
   return out;
 }
 
@@ -16072,7 +16138,49 @@ function gp(ctrl, g) {
   o.charge = ctrl.bossId === 'lavavalley' ? +(1.7 + 0.04 * (L - 1)).toFixed(2) : 0;
   o.chaseSpeed = 70 * Math.pow(tier, 0.75) * (1 + 0.03 * (L - 1));
   o.hatch = Math.max(4.5, 8.5 - 0.3 * (L - 1)) / tier;
+  fitGate(o, ctrl.bossId, L, g);
   return o;
+}
+/* 时限保障（design/new_content.md「闸门时限」）：
+ *   设计时限 = 共享时限 / (1 + 0.5 × (tier − 1))（高阶图更紧）；
+ *   最终时限 = max(设计, 最弱角色最短完成时间 × 1.25 + 移动)；打血型闸门先按比例降血量，尽量保住设计时限。 */
+var VENT_AVAIL = 0.85, VENT_WAIT = 1.5, WRAITH_LEAD = 1.2, RUNE_HOP = 430, RUNE_FIRST = 300;
+function fitGate(o, id, L, g) {
+  var G = global;
+  if (typeof G.gateFitHp !== 'function' || typeof G.gateTimerFor !== 'function') return o;
+  var N = typeof G.getActiveNightmare === 'function' ? G.getActiveNightmare() : 0;
+  var design = +(G.gateTimerFor(L, g, N) / (1 + 0.5 * (tierOf(id) - 1))).toFixed(2);
+  o.designTimer = design;
+  if (id === 'lavavalley') {
+    var sp = G.gateMinSpeed();
+    o.minSpeed = sp;
+    o.minTime = +(o.count * o.charge).toFixed(2);
+    /* 预估移动（最坏站位）；生成符文后按实际位置再精算一次（见 retimeRunes） */
+    o.travel = +(((RUNE_FIRST + (o.count - 1) * RUNE_HOP) / sp)).toFixed(2);
+    o.timer = G.gateFitTime(design, o.minTime, o.travel);
+    return o;
+  }
+  var ref = G.gateRefDps(L, N), fit;
+  if (id === 'inferno') fit = G.gateFitHp(design, o.count * o.unitHp, o.count, VENT_WAIT, VENT_AVAIL, ref, 0);
+  else if (id === 'extra2') fit = G.gateFitHp(design, o.count * o.unitHp, o.count, WRAITH_LEAD, 1, ref, 0);
+  else fit = G.gateFitHp(design, o.count * o.unitHp, o.count, 0, 1, ref, 0);
+  if (fit.hpScale < 1) o.unitHp = Math.max(1, Math.floor(o.unitHp * fit.hpScale));
+  o.minTime = fit.minTime; o.timer = fit.timer;
+  return o;
+}
+/* 符文生成后按实际路径精算时限：玩家 → 符文1 → 符文2 → 符文3（进圈即可，扣掉半径；入场 0.75 秒可先走） */
+function retimeRunes(c) {
+  var G = global, p = c.params; if (!p || c.bossId !== 'lavavalley' || typeof G.gateFitTime !== 'function') return;
+  var sp = p.minSpeed || 215, r = 64 - 10, d = 0, px = c._px != null ? c._px : c.width / 2, py = c._py != null ? c._py : c.height * 0.78, i, e, pts = [{ x: px, y: py }];
+  for (i = 0; i < c.entities.length; i++) { e = c.entities[i]; pts.push({ x: e.x, y: e.y }); d += hyp(e.x - px, e.y - py); px = e.x; py = e.y; }
+  /* 崩裂岩台：按完好岩板上的实际最短路计算，并锁定路线岩板（stages_new.js planRoute） */
+  var route = G.NC_STAGE && G.NC_STAGE.planRoute ? G.NC_STAGE.planRoute(pts) : null;
+  if (route && route.len > d) d = route.len;
+  var n = c.entities.length;
+  d = Math.max(0, d - r * (2 * n - 1) - sp * 0.75);
+  p.travel = +(d / sp).toFixed(2);
+  p.timer = G.gateFitTime(p.designTimer || p.timer, p.minTime, p.travel);
+  c.timerMax = p.timer;
 }
 function stunInfo(id, level) {
   if (typeof global.getBossParams === 'function') { var b = global.getBossParams(id, level); return { stun: b.stunDuration, rise: b.riseTime }; }
@@ -16127,6 +16235,7 @@ function startIntro(c) {
   c.params = gp(c, c.gateIndex);
   c.timerMax = c.params.timer; c.timer = 0;
   spawn(c);
+  retimeRunes(c);
   flash(c, c.params.titles.title, 1.2);
   emit(c, { type: 'gate_intro', bossId: c.bossId, gateIndex: c.gateIndex });
   emit(c, { type: 'clear_bullets', duration: 0.4 });
@@ -16192,6 +16301,7 @@ function update(c, dt, w) {
   var i, e, pl = w && w.player;
   c._t += dt;
   if (w && w.boss) { c._bx = w.boss.x; c._by = w.boss.y; }
+  if (w && w.player) { c._px = w.player.x; c._py = w.player.y; }
   if (c.flashTime > 0) c.flashTime -= dt;
   c.modeTime += dt;
   if (c.mode === 'combat') return;
@@ -16257,6 +16367,16 @@ function updateEnts(c, dt, w, live) {
       var cur = null, j;
       for (j = 0; j < c.entities.length; j++) if (!c.entities[j].done) { cur = c.entities[j]; break; }
       e.active = cur === e;
+      /* 兜底：符文脚下的岩板若已塌陷（理论上闸门期间不会再塌），把符文挪到最近的完好岩板 */
+      if (!e.done && global.NC_STAGE && global.NC_STAGE.blocked && global.NC_STAGE.blocked(e.x, e.y, e.r)) {
+        var np = global.NC_STAGE.freePoint ? global.NC_STAGE.freePoint(e.x, e.y, c.entities) : null;
+        if (np) {
+          var mv = hyp(np.x - e.x, np.y - e.y);
+          e.x = np.x; e.y = np.y; e.charge = Math.min(e.charge, 0.5); flash(c, '符文移位！', 0.7);
+          c.timerMax += mv / ((p && p.minSpeed) || 215);   // 补上多出的路程
+          if (global.NC_STAGE.planRoute && pl) { var rp = [{ x: pl.x, y: pl.y }]; for (j = 0; j < c.entities.length; j++) if (!c.entities[j].done) rp.push({ x: c.entities[j].x, y: c.entities[j].y }); global.NC_STAGE.planRoute(rp); }
+        }
+      }
       if (live && e.active && pl) {
         if (hyp(pl.x - e.x, pl.y - e.y) <= e.r) e.charge += dt / p.charge;
         else e.charge = Math.max(0, e.charge - dt * 0.15);
@@ -16610,9 +16730,45 @@ function connectedWithout(ex) {
   return cnt === total;
 }
 function pending() { var cr = S().cr, n = 0; for (var i = 0; i < cr.tiles.length; i++) if (cr.tiles[i].st !== 'solid') n++; return n; }
+/* 闸门目标保护：未完成的镇岩碑符文圈覆盖到的岩板，在闸门期间既不预警也不塌陷（防止闸门变成无解） */
+function tileRect(i) { return { x: (i % COLS) * TW, y: Y0 + Math.floor(i / COLS) * TH }; }
+function circleHitsTile(i, x, y, r) { var q = tileRect(i), cx = clamp(x, q.x, q.x + TW), cy = clamp(y, q.y, q.y + TH); return hyp(cx - x, cy - y) < r; }
+function gateMode(m) { return m && (m.mode === 'intro' || m.mode === 'gate' || m.mode === 'fail_telegraph'); }
+/* 走位路线：在完好岩板上找最短路（4 邻接，按岩板中心距离），返回 { len, tiles } */
+function legPath(a, b, avoidWarn) {
+  var T = S().cr.tiles, s0 = tileAt(a.x, a.y), s1 = tileAt(b.x, b.y), n = T.length, dist = [], prev = [], done = [], i;
+  if (s0 < 0 || s1 < 0 || s0 === s1) return { len: hyp(b.x - a.x, b.y - a.y), tiles: [s0, s1].filter(function (q) { return q >= 0; }) };
+  for (i = 0; i < n; i++) { dist[i] = 1e9; prev[i] = -1; }
+  dist[s0] = 0;
+  var pass = function (j) { return j === s1 || (T[j].st === 'solid' || (!avoidWarn && T[j].st === 'warn')); };
+  for (;;) {
+    var u = -1, bd = 1e9;
+    for (i = 0; i < n; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; }
+    if (u < 0 || u === s1) break;
+    done[u] = 1;
+    var cx = u % COLS, cy = Math.floor(u / COLS), nb = [];
+    if (cx > 0) nb.push(u - 1); if (cx < COLS - 1) nb.push(u + 1); if (cy > 0) nb.push(u - COLS); if (cy < ROWS - 1) nb.push(u + COLS);
+    for (var k = 0; k < nb.length; k++) { var j = nb[k]; if (done[j] || !pass(j)) continue; var w = (j === u - 1 || j === u + 1) ? TW : TH; if (dist[u] + w < dist[j]) { dist[j] = dist[u] + w; prev[j] = u; } }
+  }
+  if (dist[s1] >= 1e9) return null;
+  var tiles = [], q = s1; while (q >= 0) { tiles.unshift(q); q = prev[q]; }
+  var c0 = tileCenter(s0), c1 = tileCenter(s1);
+  return { len: Math.max(hyp(b.x - a.x, b.y - a.y), hyp(c0.x - a.x, c0.y - a.y) + dist[s1] + hyp(b.x - c1.x, b.y - c1.y)), tiles: tiles };
+}
+function protectedTile(i) {
+  var F = API && API.F, m = F && F.mech, k, e, cr = S().cr;
+  if (!m || !m.entities || !m.entities.length) return false;
+  if (cr && cr.keep && gateMode(m) && cr.keep[i]) return true;
+  for (k = 0; k < m.entities.length; k++) {
+    e = m.entities[k];
+    if (e.type === 'nc_rune' && !e.done && circleHitsTile(i, e.x, e.y, e.r + 6)) return true;
+  }
+  return false;
+}
 function canBreak(i) {
   var cr = S().cr, ph = API.F.R.phase;
   if (!cr || i < 0 || cr.tiles[i].st !== 'solid') return false;
+  if (protectedTile(i)) return false;
   if (pending() >= CAP[ph - 1]) return false;
   return connectedWithout(i);
 }
@@ -16943,6 +17099,37 @@ global.NC_STAGE = {
     var pick = ok[Math.min(ok.length - 1, Math.floor((i + 0.5) * ok.length / n))];
     return tileCenter(pick);
   },
+  /* 圆（x, y, r）是否压到塌陷 / 正在预警的岩板（闸门目标不可达判定） */
+  blocked: function (x, y, r) {
+    if (!API || !API.F || !API.F._stage || !API.F._stage.cr || API.F._stage.scene !== 2) return false;
+    var T = API.F._stage.cr.tiles, i = tileAt(x, y);
+    return i >= 0 && T[i].st === 'broken';
+  },
+  /* 规划镇岩碑走位路线（玩家 → 符文1 → 2 → 3）：返回总路程；路线上的岩板在本次闸门期间受保护，保证不会被截断 */
+  planRoute: function (pts) {
+    if (!API || !API.F || !API.F._stage || !API.F._stage.cr || API.F._stage.scene !== 2 || !pts || pts.length < 2) return null;
+    var keep = {}, len = 0, k, j;
+    for (k = 1; k < pts.length; k++) {
+      var leg = legPath(pts[k - 1], pts[k], true) || legPath(pts[k - 1], pts[k], false);
+      if (!leg) return null;
+      len += leg.len; for (j = 0; j < leg.tiles.length; j++) keep[leg.tiles[j]] = 1;
+    }
+    API.F._stage.cr.keep = keep;
+    return { len: len, tiles: Object.keys(keep).map(Number) };
+  },
+  /* 最近的完好岩板中心（避开其他符文所在岩板） */
+  freePoint: function (x, y, ents) {
+    if (!API || !API.F || !API.F._stage || !API.F._stage.cr) return null;
+    var T = API.F._stage.cr.tiles, best = null, bd = 1e9, j, k;
+    for (j = 0; j < T.length; j++) {
+      if (T[j].st !== 'solid') continue;
+      var taken = false; for (k = 0; ents && k < ents.length; k++) if (ents[k].type === 'nc_rune' && !ents[k].done && tileAt(ents[k].x, ents[k].y) === j) taken = true;
+      if (taken) continue;
+      var c = tileCenter(j), d = hyp(c.x - x, c.y - y);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  },
   tiles: function () { return API && API.F && API.F._stage && API.F._stage.cr ? API.F._stage.cr.tiles : null; },
   state: function () { return API && API.F ? API.F._stage : null; }
 };
@@ -17234,6 +17421,509 @@ window.Telemetry = {
 /* 游戏没调用 attach 时，也至少显示提示 / 开关 */
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { if (!started) start(); }, 3000); });
 else setTimeout(function () { if (!started) start(); }, 3000);
+})();
+
+</script>
+<script data-src="code/leaderboard.js">
+/**
+ * 三境弹幕 · 排行榜（每张地图 × 每个难度一个榜，按通关用时排名）
+ * ES2017 · 无模块。依赖 code/telemetry.js 里的 window.TMCore（极简 MQTT 客户端 + 服务器列表）。
+ *
+ * 存储（无账号、国内可连）：EMQX 公共 MQTT 的「保留消息」。
+ *   每条成绩 = 主题 <LBNS>/b/<地图>/<难度>/<玩家ID> 上的一条保留消息（明文 JSON），每个玩家每个榜只占一条 → 只留最好成绩。
+ *   看榜 = 订阅 <LBNS>/b/<地图>/<难度>/+ ，服务器把该榜全部保留消息推过来，本地排序取前 20。
+ *   难度：1..10 → "1".."10"；噩梦 I/II/III → "n1".."n3"。熔岩谷两幕算一次通关。
+ *   隐藏名单：<LBNS>/ctl/hide 保留消息，后台用私钥 ECDSA 签名，游戏用内置公钥验签（伪造不了）。
+ * 反作弊（基础）：带 debug/god/bosshp 参数、自动化/演示（navigator.webdriver）、用时低于理论下限、
+ *   墙钟时间短于游戏计时、熔岩谷没打完两幕 → 不计入。校验码只能挡随手伪造：公共榜可以被懂行的人伪造/清除。
+ * 提交：胜利后弹昵称框（可选，记住昵称，最多 12 字，过滤脏话）；离线时排队，联网后自动重试；
+ *   发出后以「服务器回送」作为确认。
+ * 对外：window.Leaderboard = { attach(provider), open(map, diff), status() }
+ *       window.LBCore = { LBNS, DIFFS, diffKey, diffLabel, boardMin, cleanNick, nickOk, check, sum, parseEntry, verifyHide, bossesOf, SUBN }
+ * 网址参数：?lbtest=<标签> 用独立测试命名空间（不影响正式榜）；测试命名空间下 &lbcheat=allow 允许调试参数（用时校验照常）。
+ * 后台页设置 window.TM_NO_AUTOSTART = true 后只用 LBCore。
+ */
+(function () {
+'use strict';
+function qp(name) { var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search || ''); return m ? decodeURIComponent(m[1]) : null; }
+var TC = window.TMCore || null;
+var LBNS = 'sjdm/gewfa2tu8hu3/lb1';
+var TESTTAG = qp('lbtest');
+if (TESTTAG && /^[a-z0-9-]{1,24}$/.test(TESTTAG)) LBNS = 'sjdm/lbtest/' + TESTTAG; else TESTTAG = null;
+var SALT = 'sj-lb-1|';
+var DIFFS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'n1', 'n2', 'n3'];
+var SUBN = { heal: '治疗', shield: '护盾', phase: '虚化', blink: '闪现', charge: '充能', disrupt: '干扰', weaken: '弱化', sprint: '疾风' };
+var BOSSES = { sakura: ['lantern'], tide: ['ray'], ember: ['eclipse'], lava: ['inferno', 'lavavalley'], venom: ['extra1'], frost: ['extra2'] };
+var MAPN = { sakura: '残月樱川', tide: '深海祭坛', ember: '熔核星殿', lava: '熔岩谷', venom: '翠蚀蛊林', frost: '霜魄冰渊' };
+var DPS_CAP = 300;      /* 伤害倍率 1 时的理论 DPS 上限（模拟器完美玩家约 80，加强后 ≤ 130，留足余量） */
+var FIXED_PER_BOSS = 8; /* 每只 Boss 至少的固定耗时（入场 / 硬直 / 闸门），秒 */
+
+function diffKey(lvl, nm) { nm = nm | 0; return nm ? 'n' + nm : String(Math.max(1, Math.min(10, lvl | 0 || 1))); }
+function diffParse(k) { var m = /^n([123])$/.exec(k); return m ? { L: 10, N: +m[1] } : { L: Math.max(1, Math.min(10, parseInt(k, 10) || 1)), N: 0 }; }
+function diffLabel(k) { var d = diffParse(k); return d.N ? '噩梦' + ['', 'I', 'II', 'III'][d.N] : '×' + d.L; }
+function bossesOf(map) {
+  var out = BOSSES[map] ? BOSSES[map].slice() : [];
+  var X = window.EXTRA_CONTENT;
+  if (X && X.bossMap) for (var b in X.bossMap) if (X.bossMap[b] === map && out.indexOf(b) < 0) out.push(b);
+  return out;
+}
+function boardMin(map, dk) {
+  var d = diffParse(dk), bs = bossesOf(map), hp = 0, i;
+  if (!bs.length || typeof window.getDifficultyParams !== 'function' || typeof window.getBossParams !== 'function') return 15 * Math.max(1, bs.length);
+  var dm = 1;
+  try { dm = window.getDifficultyParams(d.L, d.N).player.damageMult || 1; } catch (e) { dm = 1; }
+  for (i = 0; i < bs.length; i++) { try { hp += window.getBossParams(bs[i], d.L, null, d.N).maxHp || 3000; } catch (e) { hp += 3000; } }
+  return Math.round((hp / (dm * DPS_CAP) + FIXED_PER_BOSS * bs.length) * 10) / 10;
+}
+
+/* ---------- 昵称 ---------- */
+var BAD = ['fuck', 'shit', 'bitch', 'cunt', 'nigger', 'nigga', 'faggot', 'pussy', 'asshole', 'dick', 'whore', 'slut', 'rape',
+  '傻逼', '傻b', '傻比', '煞笔', '沙比', '傻屌', '操你', '草你', '肏', '日你', '艹你', '你妈', '尼玛', '妈的', '他妈', '去死', '贱人', '婊', '废物',
+  '狗日', '鸡巴', '屌', '逼', '滚蛋', '脑残', '智障', '弱智', '畜生', '杂种', '王八', '死全家', '习近平', '共产党', '法轮', '台独', '六四'];
+function cleanNick(s) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>&"'`\\\/{}]/g, '').replace(/\s+/g, ' ').trim();
+}
+function nlen(s) { return Array.from ? Array.from(s).length : s.length; }
+function nickOk(s) {
+  s = cleanNick(s);
+  if (!s) return { ok: false, why: '请输入昵称' };
+  if (nlen(s) > 12) return { ok: false, why: '昵称最多 12 个字' };
+  var z = s.toLowerCase().replace(/[\s._\-*·~!@#$%^()+=|,;:?！，。、·…—]/g, '');
+  for (var i = 0; i < BAD.length; i++) if (z.indexOf(BAD[i]) >= 0) return { ok: false, why: '昵称含不文明用语，换一个吧' };
+  if (/(^|[^a-z])sb([^a-z]|$)/.test(s.toLowerCase()) || z === 'sb' || z === 'nmsl') return { ok: false, why: '昵称含不文明用语，换一个吧' };
+  return { ok: true, nick: s };
+}
+
+/* ---------- 条目 ---------- */
+function fnv(str) { var h = 0x811c9dc5, i; for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
+function sum(e) { return fnv(SALT + [e.p, e.m, e.d, e.c, e.s, e.t, e.ts, e.n, e.ver].join('|')); }
+/* 校验一条榜单记录；返回 null 表示有效，否则返回原因 */
+function check(e, topicParts) {
+  if (!e || e.v !== 1) return '格式不对';
+  if (topicParts && (topicParts.m !== e.m || topicParts.d !== e.d || topicParts.p !== e.p)) return '主题不符';
+  if (!/^[a-z0-9]{6,16}$/.test(e.p || '')) return '玩家ID不对';
+  if (DIFFS.indexOf(e.d) < 0) return '难度不对';
+  if (typeof e.t !== 'number' || !isFinite(e.t) || e.t <= 0 || e.t > 3600000) return '用时不对';
+  if (e.t / 1000 < boardMin(e.m, e.d)) return '用时低于理论下限';
+  if (!nickOk(e.n).ok) return '昵称不合规';
+  if (e.k !== sum(e)) return '校验码不对';
+  if (typeof e.ts !== 'number' || e.ts > Date.now() + 86400000) return '日期不对';
+  return null;
+}
+function parseTopic(topic) {
+  if (topic.indexOf(LBNS + '/b/') !== 0) return null;
+  var p = topic.slice(LBNS.length + 3).split('/');
+  if (p.length !== 3) return null;
+  return { m: p[0], d: p[1], p: p[2], key: p[0] + '/' + p[1] };
+}
+function parseEntry(str) { try { var e = JSON.parse(str); return e && typeof e === 'object' ? e : null; } catch (x) { return null; } }
+
+/* ---------- 隐藏名单（后台签名） ---------- */
+var S = window.crypto && window.crypto.subtle;
+function b64d(s) { var bin = atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+var verKeyP = null;
+function verKey() {
+  if (!verKeyP) verKeyP = S && TC ? S.importKey('raw', b64d(TC.CFG.pub), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']) : Promise.reject(new Error('no crypto'));
+  return verKeyP;
+}
+function hideBody(o) { return JSON.stringify({ v: 1, ts: o.ts, hide: o.hide }); }
+function verifyHide(o) {
+  if (!o || o.v !== 1 || typeof o.ts !== 'number' || !Array.isArray(o.hide) || typeof o.sig !== 'string') return Promise.resolve(false);
+  return verKey().then(function (k) { return S.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, b64d(o.sig), new TextEncoder().encode(hideBody(o))); }).catch(function () { return false; });
+}
+
+window.LBCore = { LBNS: LBNS, DIFFS: DIFFS, SUBN: SUBN, MAPN: MAPN, diffKey: diffKey, diffParse: diffParse, diffLabel: diffLabel, boardMin: boardMin, bossesOf: bossesOf,
+  cleanNick: cleanNick, nickOk: nickOk, sum: sum, check: check, parseTopic: parseTopic, parseEntry: parseEntry, verifyHide: verifyHide, hideBody: hideBody, test: TESTTAG };
+if (window.TM_NO_AUTOSTART) return;
+
+/* ================= 游戏端 ================= */
+var LS = {
+  get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function rid(n) { var a = 'abcdefghijkmnpqrstuvwxyz23456789', s = '', r = new Uint8Array(n), i; try { crypto.getRandomValues(r); } catch (e) { for (i = 0; i < n; i++) r[i] = Math.random() * 256; } for (i = 0; i < n; i++) s += a[r[i] % a.length]; return s; }
+var PID = LS.get('bg.lb.pid', null); if (!PID || !/^[a-z0-9]{6,16}$/.test(PID)) { PID = rid(12); LS.set('bg.lb.pid', PID); }
+var PFX = TESTTAG ? 'bg.lbt.' : 'bg.lb.';
+var mine = LS.get(PFX + 'mine', {}) || {};       /* key -> 我在榜上的最好用时（毫秒） */
+var queue = LS.get(PFX + 'queue', []) || [];     /* 待上传 */
+var hideState = LS.get(PFX + 'hide', null);      /* 已验签的隐藏名单 */
+var hidden = {}; function applyHide() { hidden = {}; (hideState && hideState.hide || []).forEach(function (h) { hidden[h] = 1; }); }
+applyHide();
+var boards = {};  /* key -> { entries: {pid: e}, at: 时间, live: bool } */
+var stat = { connected: false, broker: '', sent: 0, acks: 0, err: '' };
+
+function fmt(ms) { var s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function $(id) { return document.getElementById(id); }
+function mapsList() {
+  var B = window.BACKGROUND_MAPS, out = [], i;
+  if (B && B.length) for (i = 0; i < B.length; i++) out.push({ id: B[i].id, name: B[i].name || MAPN[B[i].id] || B[i].id, hi: !!B[i].tier });
+  else for (var k in MAPN) out.push({ id: k, name: MAPN[k], hi: /lava|venom|frost/.test(k) });
+  return out;
+}
+function mapName(id) { var l = mapsList(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name; return MAPN[id] || id; }
+function charName(e) { if (e.cn) return e.cn; try { if (typeof window.getCharacter === 'function') return window.getCharacter(e.c).name; } catch (x) {} return e.c || '?'; }
+
+/* ---------- MQTT ---------- */
+if (TC && TC.MiniMQTT && !TC.MiniMQTT.prototype.unsubscribe) {
+  TC.MiniMQTT.prototype.unsubscribe = function (filter) {
+    var id = this.pid++ & 0xffff || 1, b = new TextEncoder().encode(filter), body = new Uint8Array(4 + b.length);
+    body[0] = id >> 8; body[1] = id & 255; body[2] = b.length >> 8; body[3] = b.length & 255; body.set(b, 4);
+    var u = new Uint8Array(2 + body.length); u[0] = 0xA2; u[1] = body.length; u.set(body, 2); /* body < 128 字节 */
+    return this._send(u);
+  };
+}
+var cli = null, brokerIdx = 0, retryMs = 2000, retryT = null, subKey = null, want = false;
+function brokers() { return TC ? TC.CFG.brokers : []; }
+function needConn() { return want || queue.length > 0; }
+function connect() {
+  if (cli || !TC || !window.WebSocket || !needConn()) return;
+  var url = brokers()[brokerIdx % brokers().length];
+  var c = cli = new TC.MiniMQTT(url, { clientId: 'lb' + PID + rid(4), keepalive: 30, timeout: 7000 });
+  c.onconnect = function () {
+    c.ok = true; stat.connected = true; stat.broker = url; retryMs = 2000;
+    c.subscribe(LBNS + '/ctl/hide');
+    if (subKey) c.subscribe(LBNS + '/b/' + subKey + '/+');
+    subTime = Date.now();
+    flushQueue(); render();
+  };
+  c.onmessage = onMsg;
+  c.onclose = function () {
+    if (cli === c) cli = null;
+    stat.connected = false;
+    if (!c.ok) brokerIdx++;
+    render();
+    clearTimeout(retryT);
+    if (needConn()) { retryT = setTimeout(connect, retryMs); retryMs = Math.min(retryMs * 2, 30000); }
+  };
+  c.connect();
+}
+var subTime = 0, lastMsg = 0;
+function watch(key) {
+  if (subKey === key) return;
+  if (cli && cli.connected && subKey) cli.unsubscribe(LBNS + '/b/' + subKey + '/+');
+  subKey = key;
+  if (!boards[key]) { boards[key] = { entries: {}, at: 0, live: false }; var cache = LS.get(PFX + 'c.' + key, null); if (cache && cache.list) { cache.list.forEach(function (e) { boards[key].entries[e.p] = e; }); boards[key].at = cache.at; } }
+  if (cli && cli.connected) { boards[key].live = false; cli.subscribe(LBNS + '/b/' + key + '/+'); subTime = Date.now(); }
+  else connect();
+}
+function onMsg(topic, payload) {
+  lastMsg = Date.now();
+  if (topic === LBNS + '/ctl/hide') {
+    var o = parseEntry(payload);
+    if (!o) return;
+    verifyHide(o).then(function (ok) { if (ok && (!hideState || o.ts >= hideState.ts)) { hideState = o; LS.set(PFX + 'hide', o); applyHide(); render(); } });
+    return;
+  }
+  var tp = parseTopic(topic); if (!tp) return;
+  var b = boards[tp.key] || (boards[tp.key] = { entries: {}, at: 0, live: false });
+  if (!payload) { delete b.entries[tp.p]; if (tp.p === PID) { delete mine[tp.key]; LS.set(PFX + 'mine', mine); } }
+  else {
+    var e = parseEntry(payload);
+    if (!e || check(e, tp)) return;
+    b.entries[tp.p] = e;
+    if (tp.p === PID) {
+      /* 服务器回送 = 上传确认 */
+      for (var i = queue.length - 1; i >= 0; i--) if (queue[i].m === e.m && queue[i].d === e.d && queue[i].t >= e.t) { if (queue[i].k === e.k) stat.acks++; queue.splice(i, 1); }
+      LS.set(PFX + 'queue', queue);
+      if (mine[tp.key] == null || e.t < mine[tp.key]) { mine[tp.key] = e.t; LS.set(PFX + 'mine', mine); }
+    }
+  }
+  b.at = Date.now(); b.live = true;
+  saveCacheSoon(tp.key); renderSoon();
+}
+var cacheT = {};
+function saveCacheSoon(key) { clearTimeout(cacheT[key]); cacheT[key] = setTimeout(function () { var l = sorted(key).slice(0, 30); LS.set(PFX + 'c.' + key, { at: Date.now(), list: l }); }, 800); }
+function sorted(key) {
+  var b = boards[key], out = [];
+  if (!b) return out;
+  for (var p in b.entries) { var e = b.entries[p]; if (hidden[p] || hidden[key + '/' + p]) continue; out.push(e); }
+  out.sort(function (a, c) { return a.t - c.t || a.ts - c.ts; });
+  return out;
+}
+
+/* ---------- 上传（离线排队） ---------- */
+var pendingSettle = {};
+function flushQueue() {
+  if (!queue.length) return;
+  if (!cli || !cli.connected) { connect(); return; }
+  queue.forEach(function (e) {
+    var key = e.m + '/' + e.d;
+    if (pendingSettle[key]) return;
+    pendingSettle[key] = true;
+    /* 先订阅该榜，等服务器把已有保留消息推完，确认不会覆盖自己更好的成绩再发 */
+    var wasSub = subKey === key;
+    if (!wasSub) cli.subscribe(LBNS + '/b/' + key + '/+');
+    var t0 = Date.now();
+    (function wait() {
+      var quiet = Date.now() - Math.max(lastMsg, t0) > 1200;
+      if (!quiet && Date.now() - t0 < 4000) { setTimeout(wait, 250); return; }
+      pendingSettle[key] = false;
+      var b = boards[key], ex = b && b.entries[PID];
+      if (ex && !ex.local && ex.t <= e.t) { /* 榜上已有更好（或同样）的成绩 → 不覆盖 */
+        queue = queue.filter(function (q) { return q !== e; }); LS.set(PFX + 'queue', queue);
+        if (mine[key] == null || ex.t < mine[key]) { mine[key] = ex.t; LS.set(PFX + 'mine', mine); }
+        render(); return;
+      }
+      if (cli && cli.connected && cli.publish(LBNS + '/b/' + key + '/' + PID, JSON.stringify(e), true)) stat.sent++;
+      setTimeout(function () { if (!wasSub && subKey !== key && cli && cli.connected) cli.unsubscribe(LBNS + '/b/' + key + '/+'); }, 4000);
+      render();
+    })();
+  });
+}
+setInterval(function () { if (queue.length) { if (cli && cli.connected) flushQueue(); else connect(); } }, 30000);
+window.addEventListener('online', function () { if (queue.length) { clearTimeout(retryT); retryMs = 2000; connect(); } });
+setTimeout(function () { if (queue.length) connect(); }, 3000);
+function submit(run, nick) {
+  var e = { v: 1, n: nick, p: PID, m: run.map, d: run.dk, c: run.char, cn: run.cn || '', s: run.sub || '', sn: run.sn || '', t: run.ms,
+    ver: String(window.BUILD_VERSION || 'dev').slice(0, 16), ts: Date.now(), h: run.hits | 0, g: run.grazes | 0, dev: (window.UILayout && window.UILayout.profile) || '' };
+  e.k = sum(e);
+  queue = queue.filter(function (q) { return !(q.m === e.m && q.d === e.d && q.t >= e.t); });
+  queue.push(e); if (queue.length > 20) queue.shift();
+  LS.set(PFX + 'queue', queue);
+  /* 先放进本地榜单，离线也能看到自己的位置 */
+  var key = run.map + '/' + run.dk, b = boards[key] || (boards[key] = { entries: {}, at: 0, live: false });
+  if (!b.entries[PID] || b.entries[PID].t > e.t) { var lc = {}; for (var k2 in e) lc[k2] = e[k2]; lc.local = true; b.entries[PID] = lc; }
+  if (mine[key] == null || e.t < mine[key]) { mine[key] = e.t; LS.set(PFX + 'mine', mine); }
+  clearTimeout(retryT); retryMs = 2000;
+  if (cli && cli.connected) flushQueue(); else connect();
+}
+
+/* ---------- 对局跟踪（读游戏状态快照） ---------- */
+var provider = null, run = null, lastRun = null;
+var CHEAT_PARAMS = ['debug', 'god', 'bosshp'];
+function envCheat() {
+  if (TESTTAG && qp('lbcheat') === 'allow') return null;
+  for (var i = 0; i < CHEAT_PARAMS.length; i++) if (qp(CHEAT_PARAMS[i]) != null) return '调试模式';
+  if (navigator.webdriver) return '自动化 / 演示模式';
+  if (window.__game) return '调试模式';
+  return null;
+}
+function tick() {
+  if (!provider) return;
+  var s; try { s = provider.snapshot(); } catch (e) { return; }
+  if (!s) return;
+  if (s.f) {
+    if (!run || run.uid !== s.f.uid) {
+      run = { uid: s.f.uid, wall0: Date.now(), t0: s.f.t, map: s.map, dk: diffKey(s.lvl, s.nm), char: s.char, cn: s.f.cn || s.cn, sub: s.sub, sn: s.sn, bosses: {}, done: false };
+    }
+    if (s.f.boss) run.bosses[s.f.boss] = Math.max(run.bosses[s.f.boss] || 0, s.f.bmax || 0);
+    if (s.sn) run.sn = s.sn;
+    if (s.mode === 'result' && !run.done) {
+      run.done = true; run.win = !!s.f.win; run.ms = Math.round(s.f.t * 1000); run.hits = s.f.hits; run.grazes = s.f.grazes;
+      run.wall = Date.now() - run.wall0;
+      onResult(run); lastRun = run;
+    }
+  } else if (run && s.mode === 'menu') run = null;
+  if (s.mode !== 'result') hideResNote();
+}
+function validate(r) {
+  var c = envCheat(); if (c) return c;
+  if (r.t0 > 1.5) return '本局数据不完整';
+  var need = bossesOf(r.map), i;
+  for (i = 0; i < need.length; i++) if (!r.bosses[need[i]]) return '未完整通关（需打完全部场景）';
+  if (r.wall < r.ms * 0.9 - 1000) return '计时异常';
+  if (r.ms / 1000 < boardMin(r.map, r.dk)) return '用时低于理论下限';
+  return null;
+}
+
+/* ---------- 界面 ---------- */
+var CSS = '' +
+'#lbBtnT{min-width:180px;}' +
+'#lbov,#lbNick{position:absolute;inset:0;z-index:30;display:none;background:rgba(6,4,12,.86);}#lbov{background:rgba(8,6,16,.96);}' +
+'#lbov.on,#lbNick.on{display:flex;}' +
+'#lbov{flex-direction:column;padding:18px 34px 16px;gap:10px;}' +
+'#lbov .lbh{display:flex;align-items:center;gap:14px;}' +
+'#lbov .lbh h2{font-size:34px;letter-spacing:6px;color:#ffe9c0;text-shadow:0 0 18px rgba(255,190,90,.45);}' +
+'#lbov .lbh .st{font-size:15px;color:#a99cc0;flex:1;}' +
+'#lbov .st i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#777;margin-right:6px;}' +
+'#lbov .st i.ok{background:#4ef08a;box-shadow:0 0 6px #4ef08a;}#lbov .st i.wait{background:#ffc04a;}' +
+'#lbClose{width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(30,24,48,.85);color:#fff;font-size:28px;cursor:pointer;font-family:inherit;}' +
+'.lbchips{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x;flex:none;padding-bottom:2px;scrollbar-width:none;}' +
+'.lbchips::-webkit-scrollbar{display:none;}' +
+'.lbchips button{flex:none;height:46px;padding:0 16px;border-radius:23px;border:2px solid rgba(255,255,255,.18);background:rgba(24,19,40,.9);color:#e6dcf5;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;}' +
+'.lbchips button.sel{background:linear-gradient(180deg,#e8a84a,#b8642a);color:#2a1206;border-color:#ffe2a8;}' +
+'.lbchips button.nm{border-color:rgba(255,90,80,.45);color:#f3c8c4;}' +
+'.lbchips button.nm.sel{background:linear-gradient(180deg,#9a1c20,#4a080a);color:#fff;border-color:#ff7a72;}' +
+'.lbchips button .hi{font-size:12px;margin-left:5px;padding:0 6px;border-radius:8px;background:#c0302a;color:#fff;vertical-align:2px;}' +
+'#lbBoard{font-size:16px;color:#cfc6e2;flex:none;}#lbBoard b{color:#ffe2a8;font-size:20px;}' +
+'#lbList{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(14,11,24,.9);border:1px solid rgba(255,255,255,.12);border-radius:16px;}' +
+'#lbList table{width:100%;border-collapse:collapse;font-size:19px;}' +
+'#lbList th{position:sticky;top:0;background:#1a1530;color:#a99cc0;font-weight:500;font-size:15px;text-align:left;padding:8px 12px;}' +
+'#lbList td{padding:8px 12px;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;}' +
+'#lbList td.r{width:64px;text-align:center;font-weight:900;color:#cfc6e2;}#lbList td.tm{font-variant-numeric:tabular-nums;color:#fff;font-weight:800;text-align:right;}' +
+'#lbList th.tm{text-align:right;}' +
+'#lbList tr.g1 td.r{color:#ffd24a;}#lbList tr.g2 td.r{color:#dfe6f0;}#lbList tr.g3 td.r{color:#e8a070;}' +
+'#lbList tr.me td{background:rgba(255,190,90,.14);}#lbList tr.me td.nk{color:#ffe2a8;font-weight:800;}' +
+'#lbList .empty{padding:40px;text-align:center;color:#8f84a8;font-size:19px;line-height:1.7;}' +
+'#lbMine{flex:none;display:flex;gap:18px;align-items:center;font-size:18px;color:#e6dcf5;background:rgba(40,30,62,.8);border-radius:14px;padding:10px 16px;}' +
+'#lbMine b{color:#ffe2a8;}#lbMine .q{color:#ffc04a;font-size:15px;}#lbMine .note{margin-left:auto;font-size:13px;color:#8f84a8;}' +
+'#lbNick{align-items:center;justify-content:center;}' +
+'#lbNick .card{width:620px;max-width:92%;background:rgba(20,15,34,.97);border:2px solid rgba(255,220,160,.4);border-radius:22px;padding:26px 34px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 40px rgba(0,0,0,.6);}' +
+'#lbNick h3{font-size:30px;color:#ffe9c0;letter-spacing:3px;}' +
+'#lbNick .info{font-size:19px;color:#cfc6e2;line-height:1.6;}#lbNick .info b{color:#ffd27a;font-size:24px;}' +
+'#lbNickIn{height:62px;border-radius:14px;border:2px solid rgba(255,255,255,.3);background:#0e0b18;color:#fff;font-size:26px;padding:0 16px;font-family:inherit;-webkit-user-select:text;user-select:text;outline:none;}' +
+'#lbNickIn:focus{border-color:#ffd27a;}' +
+'#lbNickErr{min-height:22px;font-size:16px;color:#ff8a9a;}' +
+'#lbNick .row{display:flex;gap:16px;justify-content:flex-end;align-items:center;}' +
+'#lbNick label{font-size:15px;color:#a99cc0;margin-right:auto;display:flex;align-items:center;gap:6px;}' +
+'#lbNick label input{width:22px;height:22px;}' +
+'#lbNick .small{font-size:13px;color:#8f84a8;line-height:1.5;}' +
+'#lbResNote{font-size:18px;color:#cfc6e2;text-align:center;max-width:820px;line-height:1.5;}#lbResNote b{color:#ffd27a;}#lbResNote.bad{color:#a99cc0;}' +
+'.ui-phone #lbov{padding:10px 18px 10px;gap:8px;}' +
+'.ui-phone #lbov .lbh h2{font-size:40px;}.ui-phone #lbov .lbh .st{font-size:19px;}' +
+'.ui-phone #lbClose{width:76px;height:76px;font-size:34px;}' +
+'.ui-phone .lbchips button{height:62px;font-size:24px;padding:0 20px;border-radius:31px;}' +
+'.ui-phone #lbBoard{font-size:20px;}.ui-phone #lbList table{font-size:25px;}.ui-phone #lbList th{font-size:19px;}' +
+'.ui-phone #lbList .c-sub,.ui-phone #lbList .c-date{display:none;}' +
+'.ui-phone #lbMine{font-size:23px;padding:8px 16px;}.ui-phone #lbMine .note{display:none;}' +
+'.ui-phone #lbNick .card{width:760px;padding:18px 28px;gap:10px;}.ui-phone #lbNick h3{font-size:34px;}.ui-phone #lbNick .info{font-size:23px;}' +
+'.ui-phone #lbNickIn{height:76px;font-size:32px;}.ui-phone #lbNick .small{font-size:17px;}.ui-phone #lbNick label{font-size:19px;}' +
+'.ui-phone #lbResNote{font-size:22px;}' +
+'.ui-phone #title .menu{flex-direction:row;justify-content:center;}' +
+'.ui-desktop .lbchips button:hover,.ui-desktop #lbClose:hover{filter:brightness(1.25);}';
+
+var view = { map: 'sakura', dk: '1' };
+var built = false;
+function build() {
+  var stage = $('stage'); if (!stage || built) return !!built;
+  built = true;
+  var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  var ov = document.createElement('div'); ov.id = 'lbov';
+  ov.innerHTML = '<div class="lbh"><h2>排行榜</h2><div class="st" id="lbSt"></div><button type="button" id="lbClose" aria-label="关闭">✕</button></div>' +
+    '<div class="lbchips" id="lbMaps"></div><div class="lbchips" id="lbDiffs"></div>' +
+    '<div id="lbBoard"></div><div id="lbList"></div><div id="lbMine"></div>';
+  stage.appendChild(ov);
+  var nk = document.createElement('div'); nk.id = 'lbNick';
+  nk.innerHTML = '<div class="card"><h3>🏆 上传到排行榜？</h3><div class="info" id="lbNickInfo"></div>' +
+    '<input id="lbNickIn" type="text" maxlength="24" placeholder="输入昵称（最多 12 个字）" autocomplete="nickname" enterkeyhint="done">' +
+    '<div id="lbNickErr"></div>' +
+    '<div class="row"><label><input type="checkbox" id="lbAuto"> 以后自动用这个昵称上传</label><button class="btn ghost" id="lbNickNo">这次不传</button><button class="btn primary" id="lbNickOk">上传</button></div>' +
+    '<div class="small">昵称会公开显示在榜单上。上传内容：昵称、匿名玩家编号、角色、小技能、用时、版本、日期。</div></div>';
+  stage.appendChild(nk);
+  $('lbClose').addEventListener('click', close);
+  ov.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') close(); });
+  var inp = $('lbNickIn');
+  ['keydown', 'keyup', 'keypress'].forEach(function (t) { inp.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Enter') { e.preventDefault(); nickOk_(); } if (t === 'keydown' && e.key === 'Escape') nickNo(); }); });
+  inp.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+  $('lbNickOk').addEventListener('click', nickOk_);
+  $('lbNickNo').addEventListener('click', nickNo);
+  $('lbMaps').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { view.map = b.getAttribute('data-m'); show(); } });
+  $('lbDiffs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { view.dk = b.getAttribute('data-d'); show(); } });
+  return true;
+}
+function injectButtons() {
+  if (!build()) return;
+  var menu = document.querySelector('#title .menu');
+  if (menu && !$('lbBtnT')) {
+    var b = document.createElement('button'); b.className = 'btn'; b.id = 'lbBtnT'; b.textContent = '🏆 排行榜';
+    b.addEventListener('click', function () { var s = snapNow(); open(s && s.map, s ? diffKey(s.lvl, s.nm) : null); });
+    menu.appendChild(b);
+  }
+  var row = document.querySelector('#result .row');
+  if (row && !$('lbBtnR')) {
+    var r = document.createElement('button'); r.className = 'btn'; r.id = 'lbBtnR'; r.textContent = '🏆 排行榜';
+    r.addEventListener('click', function () { if (lastRun) open(lastRun.map, lastRun.dk); else open(); });
+    row.insertBefore(r, row.children[1] || null);
+  }
+  var res = $('result');
+  if (res && !$('lbResNote')) { var n = document.createElement('div'); n.id = 'lbResNote'; res.insertBefore(n, row || null); }
+}
+function snapNow() { try { return provider ? provider.snapshot() : null; } catch (e) { return null; } }
+function open(map, dk) {
+  injectButtons();
+  var ml = mapsList(), okMap = false, i;
+  for (i = 0; i < ml.length; i++) if (ml[i].id === map) okMap = true;
+  if (okMap) view.map = map; else if (!map) { var lv = LS.get(PFX + 'view', null); if (lv && lv.map) { view.map = lv.map; view.dk = lv.dk; } }
+  if (dk && DIFFS.indexOf(dk) >= 0) view.dk = dk;
+  want = true;
+  $('lbov').classList.add('on');
+  show();
+}
+function close() { $('lbov').classList.remove('on'); want = false; }
+function show() {
+  LS.set(PFX + 'view', view);
+  var ml = mapsList();
+  $('lbMaps').innerHTML = ml.map(function (m) { return '<button type="button" data-m="' + esc(m.id) + '"' + (m.id === view.map ? ' class="sel"' : '') + '>' + esc(m.name) + (m.hi ? '<span class="hi">高阶</span>' : '') + '</button>'; }).join('');
+  $('lbDiffs').innerHTML = DIFFS.map(function (d) { return '<button type="button" data-d="' + d + '" class="' + (d[0] === 'n' ? 'nm' : '') + (d === view.dk ? ' sel' : '') + '">' + diffLabel(d) + '</button>'; }).join('');
+  var sel = $('lbMaps').querySelector('.sel'); if (sel && sel.scrollIntoView) try { sel.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+  var sd = $('lbDiffs').querySelector('.sel'); if (sd && sd.scrollIntoView) try { sd.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+  watch(view.map + '/' + view.dk);
+  render();
+}
+var rT = null;
+function renderSoon() { if (!rT) rT = setTimeout(function () { rT = null; render(); }, 120); }
+function render() {
+  if (!built || !$('lbov').classList.contains('on')) return;
+  var key = view.map + '/' + view.dk, b = boards[key], list = sorted(key);
+  var live = b && b.live && cli && cli.connected;
+  var stt = !TC ? '<i></i>排行榜不可用（缺少网络模块）' : live ? '<i class="ok"></i>实时' : (cli && cli.connected) ? '<i class="wait"></i>读取中…' : (cli ? '<i class="wait"></i>连接中…' : '<i></i>离线' + (b && b.at ? '（显示上次看到的榜单）' : ''));
+  if (TESTTAG) stt += ' · 测试榜 ' + esc(TESTTAG);
+  $('lbSt').innerHTML = stt;
+  $('lbBoard').innerHTML = '<b>' + esc(mapName(view.map)) + ' · ' + diffLabel(view.dk) + '</b>　通关用时榜（前 20 名）' + (bossesOf(view.map).length > 1 ? '　· 两幕连打算一次通关' : '');
+  var top = list.slice(0, 20), h;
+  if (!top.length) h = '<div class="empty">' + (live || (cli && cli.connected) ? '这个榜还没有人上榜，来当第一名吧！' : '暂无数据' + (TC ? '，正在连接排行榜服务器…' : '')) + '</div>';
+  else {
+    h = '<table><thead><tr><th>名次</th><th>昵称</th><th>角色</th><th class="c-sub">小技能</th><th class="tm">用时</th><th class="c-date">日期</th></tr></thead><tbody>';
+    top.forEach(function (e, i) {
+      var d = new Date(e.ts);
+      h += '<tr class="' + (i < 3 ? 'g' + (i + 1) : '') + (e.p === PID ? ' me' : '') + '"><td class="r">' + (i + 1) + '</td><td class="nk">' + esc(e.n) + (e.p === PID ? '（我）' : '') + '</td><td>' + esc(charName(e)) + '</td><td class="c-sub">' + esc(e.sn || SUBN[e.s] || e.s || '—') + '</td><td class="tm">' + fmt(e.t) + '</td><td class="c-date">' + (d.getMonth() + 1) + '/' + d.getDate() + '</td></tr>';
+    });
+    h += '</tbody></table>';
+  }
+  $('lbList').innerHTML = h;
+  var rank = -1, i; for (i = 0; i < list.length; i++) if (list[i].p === PID) { rank = i + 1; break; }
+  var my = rank > 0 ? list[rank - 1].t : mine[key];
+  var q = queue.filter(function (e) { return e.m + '/' + e.d === key; }).length;
+  $('lbMine').innerHTML = '我的最佳：' + (my != null ? '<b>' + fmt(my) + '</b>　' + (rank > 0 ? '第 <b>' + rank + '</b> 名 / ' + list.length + ' 人' : '未上榜') : '<b>—</b>') +
+    (q ? '<span class="q">有 ' + q + ' 条成绩待上传（联网后自动重试）</span>' : '') + '<span class="note">公共榜单 · 每人每榜只保留最好成绩</span>';
+}
+
+/* ---------- 结算 ---------- */
+function setResNote(html, bad) { var n = $('lbResNote'); if (n) { n.innerHTML = html; n.className = bad ? 'bad' : ''; n.style.display = html ? '' : 'none'; } }
+function hideResNote() { var n = $('lbResNote'); if (n && n.innerHTML) { n.innerHTML = ''; n.style.display = 'none'; } if ($('lbNick')) $('lbNick').classList.remove('on'); }
+var nickRun = null;
+function onResult(r) {
+  injectButtons();
+  if (!r.win) { setResNote(''); return; }
+  var why = validate(r); r.why = why;
+  var key = r.map + '/' + r.dk;
+  if (why) { setResNote('本局不计入排行榜：' + esc(why), true); return; }
+  if (mine[key] != null && mine[key] <= r.ms) { setResNote('排行榜：你在 <b>' + esc(mapName(r.map)) + ' · ' + diffLabel(r.dk) + '</b> 的最佳是 <b>' + fmt(mine[key]) + '</b>，这次没有刷新。'); return; }
+  var nick = LS.get('bg.lb.nick', ''), auto = LS.get('bg.lb.auto', false);
+  if (auto && nickOk(nick).ok) { submit(r, nickOk(nick).nick); setResNote('已用昵称「' + esc(nick) + '」上传到排行榜（' + fmt(r.ms) + '）'); return; }
+  nickRun = r;
+  $('lbNickInfo').innerHTML = esc(mapName(r.map)) + ' · ' + diffLabel(r.dk) + ' · ' + esc(r.cn || '') + '<br>通关用时 <b>' + fmt(r.ms) + '</b>' + (mine[key] != null ? '（之前最佳 ' + fmt(mine[key]) + '）' : '');
+  $('lbNickIn').value = nick || ''; $('lbNickErr').textContent = ''; $('lbAuto').checked = !!auto;
+  setResNote('');
+  setTimeout(function () { if (nickRun === r) { $('lbNick').classList.add('on'); try { if (!(window.UILayout && window.UILayout.profile !== 'desktop')) $('lbNickIn').focus(); } catch (e) {} } }, 700);
+}
+function nickOk_() {
+  var r = nickRun; if (!r) return;
+  var v = nickOk($('lbNickIn').value);
+  if (!v.ok) { $('lbNickErr').textContent = v.why; return; }
+  LS.set('bg.lb.nick', v.nick); LS.set('bg.lb.auto', !!$('lbAuto').checked);
+  nickRun = null; $('lbNick').classList.remove('on'); try { $('lbNickIn').blur(); } catch (e) {}
+  submit(r, v.nick);
+  setResNote('已上传：<b>' + esc(v.nick) + '</b> · ' + fmt(r.ms) + '　<span style="color:#a99cc0">（点「🏆 排行榜」看名次）</span>');
+}
+function nickNo() { nickRun = null; $('lbNick').classList.remove('on'); try { $('lbNickIn').blur(); } catch (e) {} setResNote('这次成绩没有上传。', true); }
+
+var started = false;
+function start() {
+  if (started) return; started = true;
+  injectButtons(); setInterval(injectButtons, 2000);
+  setInterval(tick, 200);
+}
+window.Leaderboard = {
+  attach: function (p) { provider = p; start(); },
+  open: open, close: close,
+  status: function () { return { pid: PID, ns: LBNS, connected: !!(cli && cli.connected), broker: stat.broker, sent: stat.sent, acks: stat.acks, queue: queue.length, mine: mine, lastRun: lastRun && { map: lastRun.map, dk: lastRun.dk, ms: lastRun.ms, win: lastRun.win, why: lastRun.why }, hidden: Object.keys(hidden) }; },
+  board: function (map, dk) { return sorted(map + '/' + dk); }
+};
+if (TESTTAG) window.Leaderboard._submit = function (r, nick) { submit(r, nick); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 1500); });
+else setTimeout(start, 1500);
 })();
 
 </script>
@@ -20083,6 +20773,7 @@ function boot() {
   $('loading').style.display = 'none';
   window.requestAnimationFrame(frame);
   if (window.Telemetry && window.Telemetry.attach) { try { window.Telemetry.attach({ snapshot: tmSnapshot }); } catch (e) { /* ignore */ } }
+  if (window.Leaderboard && window.Leaderboard.attach) { try { window.Leaderboard.attach({ snapshot: tmSnapshot }); } catch (e) { /* ignore */ } }
 
   if (DEBUG) {
     window.__game = {
