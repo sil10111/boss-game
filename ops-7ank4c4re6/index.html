@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>三境弹幕 · 实时后台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0a12;color:#e9e3f5;font:14px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;min-height:100vh}
+button,input,select{font:inherit}
+.btn{background:#3a2a52;color:#fff;border:1px solid #6a5a8a;border-radius:8px;padding:6px 14px;cursor:pointer}
+.btn.pri{background:#c47a32;border-color:#ffd8a0;color:#1d0f04;font-weight:700}
+.btn.sm{padding:2px 8px;font-size:12px}
+#login{max-width:420px;margin:12vh auto;padding:28px;background:#161325;border:1px solid #2e2846;border-radius:16px}
+#login h1{font-size:22px;margin-bottom:6px}#login p{color:#a99cc0;font-size:13px;margin-bottom:16px}
+#login input[type=password]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #4a4068;background:#0e0c18;color:#fff;margin-bottom:10px}
+#loginErr{color:#ff7a8a;min-height:20px;font-size:13px}
+#app{display:none;padding:12px;gap:12px;grid-template-columns:330px 1fr 340px;grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/4;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#2a2440;color:#cfc6e2}
+.pill.ok{background:#1e4a32;color:#8ff0b0}.pill.bad{background:#4a1e26;color:#ff9aa8}.pill.warn{background:#4a3a1e;color:#ffd08a}
+.panel{background:#141120;border:1px solid #2a2440;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.panel h2{font-size:14px;padding:8px 12px;border-bottom:1px solid #2a2440;color:#ffe2b0;display:flex;align-items:center;gap:8px}
+.scroll{overflow:auto;flex:1;min-height:0}
+.pl{padding:8px 12px;border-bottom:1px solid #1f1a30;cursor:pointer}
+.pl:hover{background:#1c1830}.pl.sel{background:#2a2148;box-shadow:inset 3px 0 0 #ffb860}
+.pl .top{display:flex;justify-content:space-between;gap:6px}.pl b{color:#fff}
+.pl .sub{color:#a99cc0;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:6px;vertical-align:middle}
+.dot.on{background:#4ef08a;box-shadow:0 0 6px #4ef08a}.dot.fight{background:#ff7a3a;box-shadow:0 0 6px #ff7a3a}
+#view{padding:10px;gap:8px}
+#mini{width:100%;max-height:58vh;aspect-ratio:1194/834;background:#05040a;border-radius:10px;display:block}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:13px}
+.bar{height:10px;background:#2a2440;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%}
+#vinfo{font-size:13px;color:#cfc6e2}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#scrub{flex:1;min-width:160px}
+.log{font-size:12.5px}
+.log div{padding:3px 10px;border-bottom:1px solid #1a1628;display:flex;gap:8px}
+.log time{color:#7d7298;flex:none}.log .who{color:#9fd4ff;flex:none}
+.log .hit{color:#ff8a9a}.log .good{color:#8ff0b0}.log .gate{color:#ffd08a}.log .skill{color:#b8a8ff}
+#sessions{grid-column:1/4;max-height:30vh}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:4px 8px;border-bottom:1px solid #1f1a30;text-align:left;white-space:nowrap}
+th{color:#a99cc0;font-weight:500;position:sticky;top:0;background:#141120}
+tr.click{cursor:pointer}tr.click:hover{background:#1c1830}
+.win{color:#8ff0b0}.lose{color:#ff8a9a}.quit{color:#a99cc0}
+.empty{color:#7d7298;padding:14px;text-align:center}
+@media (max-width:1100px){#app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}header,#sessions{grid-column:1}.panel{max-height:none}#players .scroll,#feed .scroll{max-height:40vh}}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>三境弹幕 · 实时后台</h1>
+  <p>输入后台口令解锁。口令只在本机用于解开数据密钥，不会上传。</p>
+  <form id="lf"><input type="password" id="pw" placeholder="后台口令" autocomplete="current-password">
+  <label style="font-size:13px;color:#cfc6e2"><input type="checkbox" id="remember"> 在此设备记住（下次免输口令）</label>
+  <div id="loginErr"></div><button class="btn pri" type="submit" id="bLogin">解锁</button></form>
+</div>
+<div id="app">
+  <header><h1>三境弹幕 · 实时后台</h1><span id="conn"></span><span class="pill" id="cnt">在线 0</span>
+    <span style="flex:1"></span><span class="pill" id="clock"></span>
+    <button class="btn sm" id="bClear">清空本机记录</button><button class="btn sm" id="bLogout">退出登录</button></header>
+  <section class="panel" id="players"><h2>玩家 <span class="pill" id="plCount">0</span><label style="margin-left:auto;font-size:12px;color:#a99cc0;font-weight:400"><input type="checkbox" id="showOff"> 显示离线</label></h2><div class="scroll" id="plList"><div class="empty">等待玩家数据…</div></div></section>
+  <section class="panel" id="view"><h2 id="vtitle">点左侧玩家查看实时画面</h2>
+    <canvas id="mini" width="1194" height="834"></canvas>
+    <div class="ctl" id="vctl"><button class="btn sm" id="bLive">● 实时</button><button class="btn sm" id="bPlay">▶ 回放</button><input type="range" id="scrub" min="0" max="1000" value="1000"><span id="ptime" class="pill">--</span><select id="fightSel"></select></div>
+    <div class="bars" id="vbars"></div><div id="vinfo"></div>
+    <div class="log scroll" id="plog" style="max-height:22vh;border-top:1px solid #2a2440"></div>
+  </section>
+  <section class="panel" id="feed"><h2>全部事件（实时）</h2><div class="log scroll" id="glog"></div></section>
+  <section class="panel" id="sessions"><h2>最近对局 <span class="pill" id="sesCount">0</span><span style="font-size:12px;color:#a99cc0;font-weight:400">（服务器保留的玩家摘要 + 本机打开期间看到的对局；有录像的可点开回放）</span></h2><div class="scroll"><table><thead><tr><th>开始时间</th><th>玩家</th><th>设备</th><th>角色</th><th>小技能</th><th>地图 / Boss</th><th>难度</th><th>结果</th><th>时长</th><th>受伤</th><th>Boss 剩余</th></tr></thead><tbody id="sesBody"></tbody></table></div></section>
+</div>
+<script>window.TM_NO_AUTOSTART = true;</script>
+<script>
+/**
+ * 三境弹幕 · 匿名游玩数据（实时后台用）
+ * - 传输：公共 MQTT over WebSocket（EMQX 公共服务器，无需账号；国内可直连），自带极简 MQTT 3.1.1 客户端
+ * - 加密：每次打开页面生成临时 ECDH P-256 密钥，与「后台公钥」协商出 AES-GCM 密钥后加密所有数据；
+ *         公共服务器上只能看到密文，只有持有后台口令（解开后台私钥）的人能看懂。游戏里不含任何后台口令 / 私钥。
+ * - 内容：匿名随机玩家 ID、设备类型、当前界面与选择、战斗中的位置/血量/Boss 状态（约 8 次/秒，每秒打包一次）、技能与事件
+ * - 关闭：标题页提示；设置（齿轮）里「数据记录 → 关闭」；网址 ?tm=0 也可关闭。离线 / 不支持时静默失败。
+ * 对外：window.Telemetry = { attach(provider), event(type, data), enabled(), setEnabled(bool), status() }
+ *       window.TMCore    = { MiniMQTT, b64e, b64d, sealer(pubB64), opener(privKey), unlockPriv(pass, blob), CFG }
+ * 后台页（admin）设置 window.TM_NO_AUTOSTART = true 后复用本文件的 TMCore。
+ */
+(function () {
+'use strict';
+var CFG = {
+  pub: 'BDMoPuM9HJIMEK/oKlZ1VspbVKdkn4X8RVJiMHIm+vmhBgLlUbvsSWjzd0SAeGBzbsGrgQvuB7yfwHwETWkVbxI=',
+  ns: 'sjdm/gewfa2tu8hu3',
+  brokers: ['wss://broker-cn.emqx.io:8084/mqtt', 'wss://broker.emqx.io:8084/mqtt']
+};
+function qp(name) { var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search || ''); return m ? decodeURIComponent(m[1]) : null; }
+(function () { var b = qp('tmbroker'); if (b && /^wss?:\/\//.test(b)) CFG.brokers = b.split(','); })();
+
+/* ---------------- base64 / bytes ---------------- */
+function b64e(buf) { var u = buf instanceof Uint8Array ? buf : new Uint8Array(buf), s = '', i; for (i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function b64d(s) { var bin = atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+var TE = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null, TD = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+function rid(n) { var a = 'abcdefghijkmnpqrstuvwxyz23456789', s = '', r = new Uint8Array(n), i; try { crypto.getRandomValues(r); } catch (e) { for (i = 0; i < n; i++) r[i] = Math.random() * 256; } for (i = 0; i < n; i++) s += a[r[i] % a.length]; return s; }
+
+/* ---------------- 极简 MQTT 3.1.1 over WebSocket（QoS0） ---------------- */
+function MiniMQTT(url, opts) {
+  this.url = url; this.o = opts || {}; this.ws = null; this.buf = new Uint8Array(0); this.connected = false; this.pid = 1;
+  this.onconnect = null; this.onclose = null; this.onmessage = null; this.ping = null; this.closed = false;
+}
+function strBytes(s) { var b = TE.encode(s), o = new Uint8Array(b.length + 2); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
+function cat(list) { var n = 0, i, o, p = 0; for (i = 0; i < list.length; i++) n += list[i].length; o = new Uint8Array(n); for (i = 0; i < list.length; i++) { o.set(list[i], p); p += list[i].length; } return o; }
+function packet(h, body) { var len = body.length, rl = []; do { var d = len % 128; len = Math.floor(len / 128); if (len > 0) d |= 128; rl.push(d); } while (len > 0); return cat([new Uint8Array([h].concat(rl)), body]); }
+MiniMQTT.prototype.connect = function () {
+  var self = this, o = this.o, ws;
+  try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { setTimeout(function () { self._closed('ctor'); }, 0); return; }
+  ws.binaryType = 'arraybuffer'; this.ws = ws;
+  var tmo = setTimeout(function () { if (!self.connected) { try { ws.close(); } catch (e) {} self._closed('timeout'); } }, o.timeout || 7000);
+  ws.onopen = function () {
+    var flags = 0x02, parts = [strBytes(o.clientId || ('tm' + rid(10)))];
+    if (o.will) { flags |= 0x04 | (o.will.retain ? 0x20 : 0); parts.push(strBytes(o.will.topic)); var wb = TE.encode(o.will.payload); parts.push(new Uint8Array([wb.length >> 8, wb.length & 255]), wb); }
+    var ka = o.keepalive || 30;
+    var vh = new Uint8Array([0, 4, 77, 81, 84, 84, 4, flags, ka >> 8, ka & 255]);
+    self._send(packet(0x10, cat([vh].concat(parts))));
+  };
+  ws.onmessage = function (ev) { self.buf = cat([self.buf, new Uint8Array(ev.data)]); self._parse(tmo); };
+  ws.onerror = function () {};
+  ws.onclose = function () { clearTimeout(tmo); self._closed('close'); };
+};
+MiniMQTT.prototype._closed = function (why) {
+  if (this.closed) return; this.closed = true; this.connected = false;
+  if (this.ping) { clearInterval(this.ping); this.ping = null; }
+  if (this.onclose) this.onclose(why);
+};
+MiniMQTT.prototype._send = function (u8) { try { if (this.ws && this.ws.readyState === 1) { this.ws.send(u8); return true; } } catch (e) {} return false; };
+MiniMQTT.prototype._parse = function (tmo) {
+  var b = this.buf, self = this;
+  while (b.length >= 2) {
+    var mul = 1, len = 0, i = 1, d;
+    do { if (i >= b.length) return; d = b[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128 && i < 5);
+    if (b.length < i + len) return;
+    var h = b[0], body = b.subarray(i, i + len), type = h >> 4;
+    if (type === 2) { /* CONNACK */
+      clearTimeout(tmo);
+      if (body[1] === 0) { this.connected = true; this.ping = setInterval(function () { self._send(new Uint8Array([0xC0, 0])); }, ((this.o.keepalive || 30) * 1000) * 0.6); if (this.onconnect) this.onconnect(); }
+      else { try { this.ws.close(); } catch (e) {} }
+    } else if (type === 3) { /* PUBLISH */
+      var qos = (h >> 1) & 3, tl = (body[0] << 8) | body[1], topic = TD.decode(body.subarray(2, 2 + tl)), p = 2 + tl;
+      if (qos > 0) { var id1 = body[p], id2 = body[p + 1]; p += 2; if (qos === 1) this._send(new Uint8Array([0x40, 2, id1, id2])); }
+      if (this.onmessage) { try { this.onmessage(topic, TD.decode(body.subarray(p)), !!(h & 1)); } catch (e) { if (window.console) console.warn('tm onmessage', e); } }
+    }
+    b = b.subarray(i + len);
+  }
+  this.buf = b.length ? new Uint8Array(b) : new Uint8Array(0);
+};
+MiniMQTT.prototype.publish = function (topic, str, retain) {
+  if (!this.connected) return false;
+  return this._send(packet(0x30 | (retain ? 1 : 0), cat([strBytes(topic), TE.encode(str)])));
+};
+MiniMQTT.prototype.subscribe = function (filter) {
+  var id = this.pid++ & 0xffff || 1;
+  return this._send(packet(0x82, cat([new Uint8Array([id >> 8, id & 255]), strBytes(filter), new Uint8Array([0])])));
+};
+MiniMQTT.prototype.end = function () { try { this._send(new Uint8Array([0xE0, 0])); this.ws && this.ws.close(); } catch (e) {} this._closed('end'); };
+MiniMQTT.prototype.drop = function () { try { this.ws && this.ws.close(); } catch (e) {} this._closed('drop'); }; /* 不发 DISCONNECT → 服务器发遗嘱 */
+
+/* ---------------- 加密 ---------------- */
+var S = window.crypto && window.crypto.subtle;
+function sealer(pubB64) {
+  var EC = { name: 'ECDH', namedCurve: 'P-256' };
+  return S.importKey('raw', b64d(pubB64), EC, false, []).then(function (pub) {
+    return S.generateKey(EC, true, ['deriveKey']).then(function (eph) {
+      return Promise.all([S.deriveKey({ name: 'ECDH', public: pub }, eph.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']), S.exportKey('raw', eph.publicKey)]);
+    });
+  }).then(function (r) {
+    var key = r[0], k = b64e(r[1]);
+    return { k: k, seal: function (obj) {
+      var iv = new Uint8Array(12); crypto.getRandomValues(iv);
+      return S.encrypt({ name: 'AES-GCM', iv: iv }, key, TE.encode(JSON.stringify(obj))).then(function (ct) { return JSON.stringify({ v: 1, k: k, i: b64e(iv), d: b64e(ct) }); });
+    } };
+  });
+}
+function unlockPriv(pass, blob) {
+  return S.importKey('raw', TE.encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+    return S.deriveKey({ name: 'PBKDF2', salt: b64d(blob.salt), iterations: blob.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  }).then(function (k) { return S.decrypt({ name: 'AES-GCM', iv: b64d(blob.iv) }, k, b64d(blob.ct)); })
+    .then(function (pt) { var jwk = JSON.parse(TD.decode(pt)); return S.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']).then(function (key) { return { key: key, jwk: jwk }; }); });
+}
+function opener(privKey) {
+  var cache = {};
+  return function (str) {
+    var env = JSON.parse(str);
+    if (!env || env.v !== 1 || !env.k) return Promise.reject(new Error('bad envelope'));
+    var kp = cache[env.k];
+    if (!kp) {
+      kp = cache[env.k] = S.importKey('raw', b64d(env.k), { name: 'ECDH', namedCurve: 'P-256' }, false, []).then(function (pub) {
+        return S.deriveKey({ name: 'ECDH', public: pub }, privKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      });
+    }
+    return kp.then(function (key) { return S.decrypt({ name: 'AES-GCM', iv: b64d(env.i) }, key, b64d(env.d)); }).then(function (pt) { return JSON.parse(TD.decode(pt)); });
+  };
+}
+window.TMCore = { MiniMQTT: MiniMQTT, b64e: b64e, b64d: b64d, sealer: sealer, opener: opener, unlockPriv: unlockPriv, rid: rid, CFG: CFG };
+if (window.TM_NO_AUTOSTART) return;
+
+/* ================= 游戏端：采集 + 发送 ================= */
+var LS = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+var SUPPORTED = !!(S && TE && TD && window.WebSocket && window.crypto && crypto.getRandomValues);
+var LOCAL = /^(file:|about:)/.test(location.protocol) || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
+var FORCED_OFF = qp('tm') === '0' || (LOCAL && !qp('tmbroker'));
+var PID = LS.get('bg.tm.pid', null); if (!PID || !/^[a-z0-9]{6,16}$/.test(PID)) { PID = rid(10); LS.set('bg.tm.pid', PID); }
+var SID = rid(6), T0 = Date.now();
+var on = LS.get('bg.tm', 'on') !== 'off';
+var provider = null, cli = null, sealP = null, brokerIdx = 0, retryMs = 2000, retryTimer = null;
+var frames = [], events = [], seq = 0, lastSent = 0, lastSum = 0, lastSnap = null, fight = null, fightN = 0, history = [];
+var visits = (parseInt(LS.get('bg.tm.visits', '0'), 10) || 0) + 1; LS.set('bg.tm.visits', String(visits));
+try { history = JSON.parse(LS.get('bg.tm.hist', '[]')) || []; } catch (e) { history = []; }
+var stats = { sent: 0, connects: 0, broker: '' };
+
+function device() {
+  var ua = navigator.userAgent || '', os = /Android/i.test(ua) ? 'Android' : /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '其它';
+  var br = /MicroMessenger/i.test(ua) ? '微信' : /QQ\//i.test(ua) || /MQQBrowser/i.test(ua) ? 'QQ' : /UCBrowser/i.test(ua) ? 'UC' : /HuaweiBrowser/i.test(ua) ? '华为' : /MiuiBrowser|XiaoMi/i.test(ua) ? '小米' : /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '其它';
+  var U = window.UILayout;
+  return { cls: (U && U.profile) || 'unknown', os: os, br: br, sw: screen.width, sh: screen.height, vw: window.innerWidth, vh: window.innerHeight, ver: window.BUILD_VERSION || 'dev', lang: navigator.language || '', tag: (qp('tmtag') || '').slice(0, 16) || undefined };
+}
+var MM = { combat: 0, intro: 1, reveal: 2, gate: 3, fail_telegraph: 4, stun: 5, rise: 6 };
+function snap() { if (!provider) return null; try { return provider.snapshot(); } catch (e) { return null; } }
+function now() { return Date.now(); }
+function ev(type, d) { if (!on || FORCED_OFF) return; events.push([now(), type, d || 0]); if (events.length > 300) events.splice(0, events.length - 300); }
+
+function sample() {
+  var s = snap(); if (!s) return;
+  var p = lastSnap;
+  if (p) {
+    if (s.screen !== p.screen && s.mode === 'menu') ev('screen', { s: s.screen });
+    if (s.mode !== p.mode) ev('mode', { m: s.mode });
+    if (s.char !== p.char) ev('sel', { k: 'char', v: s.char });
+    if (s.sub !== p.sub) ev('sel', { k: 'sub', v: s.sub });
+    if (s.map !== p.map) ev('sel', { k: 'map', v: s.map });
+    if (s.lvl !== p.lvl || s.nm !== p.nm) ev('sel', { k: 'diff', v: s.lvl, nm: s.nm });
+  }
+  var inF = !!s.f;
+  if (inF && (!fight || fight.uid !== s.f.uid)) {
+    fightN++;
+    fight = { fid: SID + '-' + fightN, uid: s.f.uid, start: now(), char: s.char, cn: s.f.cn, sub: s.sub, map: s.map, boss: s.f.boss, lvl: s.lvl, nm: s.nm, result: '', dur: 0, hits: 0, bossPct: 100 };
+    ev('fight', { fid: fight.fid, boss: s.f.boss });
+  }
+  if (inF) {
+    var f = s.f;
+    if (p && p.f && p.f.uid === f.uid) {
+      if (f.mm !== p.f.mm) ev('gate', { from: p.f.mm, to: f.mm });
+      if (f.ph !== p.f.ph) ev('phase', { p: f.ph });
+      if (f.boss !== p.f.boss) ev('scene', { boss: f.boss });
+    }
+    fight.boss = f.boss; fight.dur = f.t; fight.hits = f.hits; fight.bossPct = f.bmax ? Math.round(f.bhp / f.bmax * 100) : 0;
+    if (s.mode === 'fight' || s.mode === 'ending' || s.mode === 'countdown') {
+      frames.push([now(), Math.round(f.px), Math.round(f.py), Math.round(f.bx), Math.round(f.by), f.hp, f.sh, Math.round(f.bhp), f.ph, MM[f.mm] != null ? MM[f.mm] : 9, Math.round(f.en), f.eb, f.inv ? 1 : 0]);
+      if (frames.length > 480) frames.splice(0, frames.length - 480);
+    }
+    if (f.ended && !fight.result) { fight.result = f.win ? 'win' : 'lose'; finishFight(); }
+  } else if (fight && !fight.result) { fight.result = 'quit'; finishFight(); }
+  if (!inF && fight && fight.result) fight = null;
+  lastSnap = s;
+}
+function finishFight() {
+  var h = { fid: fight.fid, start: fight.start, char: fight.char, cn: fight.cn, sub: fight.sub, map: fight.map, boss: fight.boss, lvl: fight.lvl, nm: fight.nm, result: fight.result, dur: Math.round(fight.dur * 10) / 10, hits: fight.hits, bossPct: fight.bossPct };
+  history.unshift(h); if (history.length > 12) history.length = 12;
+  LS.set('bg.tm.hist', JSON.stringify(history));
+  ev('end', { r: fight.result, dur: h.dur });
+  lastSum = 0; /* 尽快更新保留摘要 */
+}
+function stateOf(s) {
+  if (!s) return null;
+  var o = { mode: s.mode, screen: s.screen, char: s.char, cn: s.cn, sub: s.sub, sn: s.sn, map: s.map, mn: s.mn, lvl: s.lvl, nm: s.nm };
+  if (s.f) o.f = { boss: s.f.boss, bn: s.f.bn, bmax: Math.round(s.f.bmax), pmax: s.f.pmax, t: Math.round(s.f.t * 10) / 10, hits: s.f.hits, gr: s.f.grazes, fid: fight ? fight.fid : '' };
+  return o;
+}
+function flush(force) {
+  if (!cli || !cli.connected || !sealP) return;
+  var t = now(), s = lastSnap, inF = s && s.f;
+  var due = force || frames.length || events.length || t - lastSent > (inF ? 1000 : 5000);
+  if (!due || t - lastSent < 900 && !force) return;
+  var msg = { t: 'b', pid: PID, sid: SID, seq: ++seq, ts: t, up: Math.round((t - T0) / 1000), dev: seq % 10 === 1 ? device() : undefined, st: stateOf(s), f: frames, e: events };
+  frames = []; events = []; lastSent = t;
+  send(CFG.ns + '/p/' + PID, msg, false);
+  if (t - lastSum > 15000) { lastSum = t; send(CFG.ns + '/s/' + PID, { t: 's', pid: PID, sid: SID, ts: t, dev: device(), st: stateOf(s), visits: visits, first: LS.get('bg.tm.first', ''), hist: history }, true); }
+}
+function send(topic, obj, retain) {
+  var c = cli;
+  sealP.then(function (sl) { return sl.seal(obj); }).then(function (str) { if (c && c.connected && c.publish(topic, str, retain)) stats.sent++; }).catch(function () {});
+}
+if (!LS.get('bg.tm.first', '')) LS.set('bg.tm.first', String(Date.now()));
+
+function connect() {
+  if (!on || FORCED_OFF || !SUPPORTED || cli) return;
+  if (!sealP) { sealP = sealer(CFG.pub); sealP.catch(function () { sealP = null; }); }
+  sealP.then(function (sl) { return sl.seal({ t: 'bye', pid: PID, sid: SID }); }).then(function (will) {
+    if (!on || cli) return;
+    var url = CFG.brokers[brokerIdx % CFG.brokers.length];
+    var c = cli = new MiniMQTT(url, { clientId: 'sj' + PID + SID, keepalive: 30, timeout: 7000, will: { topic: CFG.ns + '/p/' + PID, payload: will, retain: false } });
+    c.onconnect = function () { stats.connects++; stats.broker = url; retryMs = 2000; lastSent = 0; lastSum = 0; flush(true); };
+    c.onclose = function () {
+      if (cli === c) cli = null;
+      if (!c.connectedOnce) brokerIdx++;
+      if (on && !FORCED_OFF) { clearTimeout(retryTimer); retryTimer = setTimeout(connect, retryMs); retryMs = Math.min(retryMs * 2, 60000); }
+    };
+    var oc = c.onconnect; c.onconnect = function () { c.connectedOnce = true; oc(); };
+    c.connect();
+  }).catch(function () {});
+}
+function disconnect() { clearTimeout(retryTimer); if (cli) { var c = cli; cli = null; c.end(); } frames = []; events = []; }
+
+/* ---------------- 界面：标题页提示 + 设置开关 ---------------- */
+function injectUi() {
+  var title = document.getElementById('title');
+  if (title && !document.getElementById('tmNote')) {
+    var st = document.createElement('style');
+    st.textContent = '#tmNote{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;color:rgba(200,190,225,.72);letter-spacing:1px;pointer-events:none;}' +
+      '#tmNote.off{color:rgba(200,190,225,.45);}' +
+      '.ui-phone #tmNote{top:20px;bottom:auto;left:230px;right:230px;font-size:14px;line-height:1.5;}';
+    document.head.appendChild(st);
+    var n = document.createElement('div'); n.id = 'tmNote'; title.appendChild(n);
+  }
+  var note = document.getElementById('tmNote');
+  if (note) { note.textContent = (on && !FORCED_OFF) ? '本游戏会匿名记录游玩数据（位置、操作、战绩，用于改进游戏）· 可在右上角 ⚙ 设置中关闭' : '匿名游玩数据记录：已关闭'; note.className = (on && !FORCED_OFF) ? '' : 'off'; }
+  var set = document.getElementById('uiset'), card = set && set.querySelector('.card'), uiNote = document.getElementById('uiNote');
+  if (card && !document.getElementById('tmRow')) {
+    var row = document.createElement('div'); row.className = 'row'; row.id = 'tmRow';
+    row.innerHTML = '<span>数据记录</span><div class="row"><button class="opt" data-tm="on">匿名记录</button><button class="opt" data-tm="off">关闭</button></div>';
+    card.insertBefore(row, uiNote || card.lastChild);
+    var bs = row.querySelectorAll('.opt'), i;
+    for (i = 0; i < bs.length; i++) bs[i].addEventListener('click', function () { setEnabled(this.getAttribute('data-tm') === 'on'); });
+  }
+  var r = document.getElementById('tmRow');
+  if (r) { var b2 = r.querySelectorAll('.opt'), j; for (j = 0; j < b2.length; j++) b2[j].classList.toggle('sel', (b2[j].getAttribute('data-tm') === 'on') === on); }
+}
+function setEnabled(v) {
+  on = !!v; LS.set('bg.tm', on ? 'on' : 'off');
+  if (on) connect(); else disconnect();
+  injectUi();
+}
+
+var started = false;
+function start() {
+  if (started) return; started = true;
+  injectUi(); setInterval(injectUi, 1500);
+  if (FORCED_OFF || !SUPPORTED) return;
+  setInterval(function () { if (on) { sample(); flush(false); } }, 125);
+  connect();
+  window.addEventListener('pagehide', function () { if (cli) { flush(true); var c = cli; setTimeout(function () { c.drop(); }, 50); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { ev('hidden', 0); flush(true); } else ev('visible', 0); });
+}
+window.Telemetry = {
+  attach: function (p) { provider = p; start(); },
+  event: function (type, d) { ev(type, d); },
+  enabled: function () { return on && !FORCED_OFF && SUPPORTED; },
+  setEnabled: setEnabled,
+  status: function () { return { on: on, forcedOff: FORCED_OFF, supported: SUPPORTED, connected: !!(cli && cli.connected), broker: stats.broker, sent: stats.sent, connects: stats.connects, pid: PID, sid: SID }; }
+};
+/* 游戏没调用 attach 时，也至少显示提示 / 开关 */
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { if (!started) start(); }, 3000); });
+else setTimeout(function () { if (!started) start(); }, 3000);
+})();
+
+</script>
+<script>
+(function () {
+'use strict';
+var PRIV = {"salt":"06l7T1vgHaikpMz2ByQkIA==","iv":"zeS91DMtyFjDg+DN","iter":310000,"ct":"fm22uukmKxnSEl1PecDz1xP8tTA1s7V7qbldDlW0OvDpqK7YQTq1t3pxPa3lB5o700B8zUshJYUXZhJwJvqDtnZ0lppKqtr20Tcf5mQp6cfSQx8vTgTPp4uuZGnkMCb8xIfHxVIBCYPGtW3sB88FQl+Oe+8UTIVkCYQgZfU8sSQMh8L7GHakdpURKI5k0GRnrQd2UdTVaduHyTw4HsbBE1JH0gSA8qEYihpffLgFExYBIes4vA+jkpXacXn6vU/frgM/vdtzBKtLgdxKfG0GnzWHDo4NRxRbZh/0vJnLonMLX9AwUFQtjxXBouFwLL84"};
+var C = window.TMCore, CFG = C.CFG;
+function qp(n) { var m = new RegExp('[?&]' + n + '=([^&#]*)').exec(location.search || ''); return m ? decodeURIComponent(m[1]) : null; }
+var BROKERS = qp('broker') ? qp('broker').split(',') : CFG.brokers.slice();
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function hhmmss(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
+function mdhm(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function fmtDur(s) { s = Math.max(0, s || 0); var m = Math.floor(s / 60), r = Math.floor(s - m * 60); return m + ':' + ('0' + r).slice(-2); }
+var SCREEN = { title: '标题页', chars: '选角色', subs: '选小技能', maps: '选地图', diff: '选难度', none: '—' };
+var MODE = { menu: '菜单', countdown: '倒计时', fight: '战斗中', paused: '暂停', ending: '结束动画', result: '结算界面' };
+var SUBN = { heal: '治疗', shield: '护盾', phase: '虚化', blink: '闪现', charge: '充能', disrupt: '干扰', weaken: '弱化', sprint: '疾风' };
+var MMN = ['战斗', '闸门预告', '闸门揭示', '锁血闸门', '闸门失败', 'Boss 硬直', 'Boss 起身'];
+var MMK = { combat: 0, intro: 1, reveal: 2, gate: 3, fail_telegraph: 4, stun: 5, rise: 6 };
+var BLK = { shield: '护盾', armor: '坚甲', sub: '小技能', rewind: '回溯' };
+var MECH = { gate_intro: '锁血闸门出现', gate_start: '闸门开始', gate_retry: '闸门重来', gate_fail_telegraph: '闸门失败 → 惩罚攻击', stun_start: 'Boss 进入硬直', combat_resume: '恢复战斗', heal: 'Boss 回血' };
+function devStr(d) { if (!d) return '?'; var c = { ipad: 'iPad', phone: '手机', desktop: '电脑' }[d.cls] || d.cls; return c + ' · ' + d.os + ' · ' + d.br + (d.tag ? ' · [' + d.tag + ']' : ''); }
+function diffStr(l, nm) { return nm ? '噩梦' + ['', 'I', 'II', 'III'][nm] : (l ? l + '级' : '?'); }
+function shortId(pid) { return '玩家 ' + String(pid).slice(0, 5).toUpperCase(); }
+
+/* ---------- 登录 ---------- */
+var privKey = null, open = null;
+function afterUnlock(key) { privKey = key; open = C.opener(key); $('login').style.display = 'none'; $('app').style.display = 'grid'; startApp(); }
+$('lf').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = '解锁中…'; $('bLogin').disabled = true;
+  if (!window.crypto || !crypto.subtle) { $('loginErr').textContent = '此浏览器不支持加密（需 https）。'; return; }
+  C.unlockPriv($('pw').value.trim(), PRIV).then(function (r) {
+    if ($('remember').checked) try { localStorage.setItem('tmadm.jwk', JSON.stringify(r.jwk)); } catch (x) {}
+    afterUnlock(r.key);
+  }).catch(function () { $('loginErr').textContent = '口令不对。'; $('bLogin').disabled = false; });
+});
+(function () { try { var j = localStorage.getItem('tmadm.jwk'); if (!j) return; crypto.subtle.importKey('jwk', JSON.parse(j), { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']).then(afterUnlock).catch(function () {}); } catch (e) {} })();
+$('bLogout').onclick = function () { try { localStorage.removeItem('tmadm.jwk'); } catch (e) {} location.reload(); };
+
+/* ---------- 数据 ---------- */
+var players = {}, seen = {}, sel = null, gfeed = [], sessions = {}, conns = [];
+try { sessions = JSON.parse(localStorage.getItem('tmadm.sessions') || '{}') || {}; } catch (e) { sessions = {}; }
+var recs = {}; /* fid -> { frames, events, info } 本机内存中的录像 */
+function P(pid) { return players[pid] || (players[pid] = { pid: pid, dev: null, st: null, last: 0, online: false, skew: null, frames: [], events: [], fid: '', bye: false }); }
+function saveSessions() { var a = Object.keys(sessions).map(function (k) { return sessions[k]; }).sort(function (x, y) { return y.start - x.start; }).slice(0, 300), o = {}; a.forEach(function (s) { o[s.fid] = s; }); sessions = o; try { localStorage.setItem('tmadm.sessions', JSON.stringify(o)); } catch (e) {} }
+function upsertSession(pid, h, dev) { if (!h || !h.fid) return; var s = sessions[h.fid] || {}; for (var k in h) s[k] = h[k]; s.pid = pid; if (dev) s.dev = dev; sessions[h.fid] = s; }
+
+function onMsg(topic, payload, retained) {
+  var parts = topic.split('/'), kind = parts[parts.length - 2], pid = parts[parts.length - 1];
+  if (!/^[a-z0-9]{6,16}$/.test(pid)) return;
+  open(payload).then(function (m) {
+    if (!m || m.pid !== pid) return;
+    var p = P(pid), t = Date.now();
+    if (m.t === 's') {
+      if (m.dev) p.dev = m.dev;
+      if (!p.st && m.st) p.st = m.st;
+      p.visits = m.visits; p.summaryTs = m.ts;
+      if (!p.last) p.last = Math.min(m.ts || 0, t);
+      (m.hist || []).forEach(function (h) { upsertSession(pid, h, m.dev); });
+      saveSessions(); dirty = true; return;
+    }
+    if (m.t === 'bye') { if (p.sid === m.sid || !p.sid) { p.online = false; p.bye = true; addFeed(p, t, 'bye', 0); dirty = true; } return; }
+    if (m.t !== 'b') return;
+    var key = m.sid + ':' + m.seq; if (seen[key]) return; seen[key] = t;
+    if (p.sid !== m.sid) { p.sid = m.sid; p.skew = null; }
+    var sk = t - m.ts; if (p.skew == null || sk < p.skew) p.skew = sk; /* 取最小延迟作为时钟差 */
+    if (m.dev) p.dev = m.dev;
+    p.st = m.st; p.last = t; p.online = true; p.bye = false; p.up = m.up;
+    var fid = m.st && m.st.f ? m.st.f.fid : '';
+    if (fid && fid !== p.fid) { p.fid = fid; p.frames = []; recs[fid] = { frames: p.frames, events: [], info: { pid: pid, fid: fid, st: m.st } }; }
+    if (fid) { var r = recs[fid]; r.info.st = m.st; }
+    (m.f || []).forEach(function (f) { if (fid) p.frames.push(f); });
+    if (p.frames.length > 12000) p.frames.splice(0, p.frames.length - 12000);
+    (m.e || []).forEach(function (e) {
+      p.events.push(e); if (p.events.length > 400) p.events.shift();
+      if (fid && recs[fid]) recs[fid].events.push(e);
+      addFeed(p, e[0] + p.skew, e[1], e[2]);
+      if (e[1] === 'end' && fid) { var st = m.st; upsertSession(pid, { fid: fid, start: recs[fid] && recs[fid].frames[0] ? recs[fid].frames[0][0] : e[0], char: st.char, cn: st.cn, sub: st.sub, map: st.map, boss: st.f ? st.f.boss : '', bn: st.f ? st.f.bn : '', lvl: st.lvl, nm: st.nm, result: e[2].r, dur: e[2].dur, hits: st.f ? st.f.hits : 0 }, p.dev); saveSessions(); }
+    });
+    if (fid) { var st2 = m.st, f0 = p.frames[0]; upsertSession(pid, { fid: fid, start: f0 ? f0[0] : m.ts, char: st2.char, cn: st2.cn, sub: st2.sub, map: st2.map, mn: st2.mn, boss: st2.f.boss, bn: st2.f.bn, lvl: st2.lvl, nm: st2.nm, dur: st2.f.t, hits: st2.f.hits, bossPct: lastBossPct(p), live: true }, p.dev); }
+    dirty = true;
+  }).catch(function () { /* 不是我们的数据 / 被篡改 */ });
+}
+function lastBossPct(p) { var f = p.frames[p.frames.length - 1], st = p.st; if (!f || !st || !st.f || !st.f.bmax) return null; return Math.round(f[7] / st.f.bmax * 100); }
+function evText(type, d) {
+  switch (type) {
+    case 'screen': return ['进入「' + (SCREEN[d.s] || d.s) + '」', ''];
+    case 'mode': return ['状态：' + (MODE[d.m] || d.m), d.m === 'fight' ? 'good' : ''];
+    case 'sel': return ['选择' + ({ char: '角色', sub: '小技能', map: '地图', diff: '难度' }[d.k] || d.k) + '：' + (d.k === 'sub' ? (SUBN[d.v] || d.v) : d.k === 'diff' ? diffStr(d.v, d.nm) : d.v), ''];
+    case 'fight': return ['开战', 'good'];
+    case 'skill': return ['释放技能', 'skill'];
+    case 'ult': return ['释放大招！', 'skill'];
+    case 'sub': return ['小技能：' + (SUBN[d.id] || d.id), 'skill'];
+    case 'hit': return ['受伤 -' + d.dmg + '（剩 ' + d.hp + ' 血）', 'hit'];
+    case 'block': return [(BLK[d.by] || d.by) + ' 挡下一次伤害', ''];
+    case 'mech': return [(MECH[d.t] || d.t) + (d.t === 'combat_resume' && d.p ? '（阶段 ' + ['', 'I', 'II', 'III', 'IV'][d.p] + '）' : '') + (d.a ? ' +' + d.a : ''), 'gate'];
+    case 'gate': return (MMK[d.to] === 5 && MMK[d.from] >= 1 && MMK[d.from] <= 3) ? ['锁血闸门破解成功！', 'good'] : null;
+    case 'phase': return ['进入阶段 ' + d.p, 'gate'];
+    case 'scene': return ['场景切换 → ' + d.boss, 'gate'];
+    case 'result': return [d.win ? '胜利！用时 ' + fmtDur(d.t) : '战败（存活 ' + fmtDur(d.t) + '）', d.win ? 'good' : 'hit'];
+    case 'end': return d.r === 'quit' ? ['中途退出本局', ''] : null;
+    case 'hidden': return ['切到后台', ''];
+    case 'visible': return ['回到游戏', ''];
+    case 'bye': return ['离线', ''];
+  }
+  return [type, ''];
+}
+function addFeed(p, t, type, d) { var x = evText(type, d || {}); if (!x) return; gfeed.push({ t: t, pid: p.pid, s: x[0], c: x[1] }); if (gfeed.length > 500) gfeed.splice(0, gfeed.length - 500); feedDirty = true; }
+
+/* ---------- 连接 ---------- */
+function connectAll() {
+  BROKERS.forEach(function (url, i) {
+    var st = conns[i] = conns[i] || { url: url, ok: false, tries: 0, cli: null };
+    function go() {
+      var c = st.cli = new C.MiniMQTT(url, { clientId: 'adm' + C.rid(10), keepalive: 30, timeout: 8000 });
+      c.onconnect = function () { st.ok = true; st.tries = 0; c.subscribe(CFG.ns + '/p/+'); c.subscribe(CFG.ns + '/s/+'); renderConn(); };
+      c.onmessage = onMsg;
+      c.onclose = function () { st.ok = false; renderConn(); st.tries++; setTimeout(go, Math.min(30000, 1500 * st.tries)); };
+      c.connect();
+    }
+    go();
+  });
+  renderConn();
+}
+function renderConn() {
+  $('conn').innerHTML = conns.map(function (s) { var h = s.url.replace(/^wss?:\/\//, '').replace(/[:/].*$/, ''); return '<span class="pill ' + (s.ok ? 'ok' : 'bad') + '" title="' + esc(s.url) + '">' + esc(h) + (s.ok ? ' 已连接' : ' 连接中…') + '</span>'; }).join(' ');
+}
+
+/* ---------- 渲染：列表 / 日志 / 对局 ---------- */
+var dirty = true, feedDirty = true;
+function isOnline(p) { return p.online && Date.now() - p.last < 15000; }
+function renderPlayers() {
+  var list = Object.keys(players).map(function (k) { return players[k]; }), showOff = $('showOff').checked;
+  list.forEach(function (p) { if (p.online && !isOnline(p)) p.online = false; });
+  var onl = list.filter(isOnline);
+  $('cnt').textContent = '在线 ' + onl.length; $('cnt').className = 'pill' + (onl.length ? ' ok' : '');
+  var vis = list.filter(function (p) { return showOff || isOnline(p) || p.pid === sel; }).sort(function (a, b) { return (isOnline(b) - isOnline(a)) || (b.last - a.last); });
+  $('plCount').textContent = vis.length + (showOff ? '' : ' / 共 ' + list.length);
+  if (!vis.length) { $('plList').innerHTML = '<div class="empty">' + (list.length ? '暂无在线玩家（勾选「显示离线」看历史）' : '等待玩家数据…') + '</div>'; return; }
+  $('plList').innerHTML = vis.map(function (p) {
+    var st = p.st || {}, inF = st.f && (st.mode === 'fight' || st.mode === 'paused' || st.mode === 'countdown' || st.mode === 'ending'), f = p.frames[p.frames.length - 1];
+    var line = inF ? ('⚔ ' + esc(st.f.bn) + ' · ' + diffStr(st.lvl, st.nm) + ' · ' + (MODE[st.mode] || st.mode)) : esc((MODE[st.mode] || '—') + (st.mode === 'menu' ? ' · ' + (SCREEN[st.screen] || st.screen) : ''));
+    var hp = inF && f ? ' · ❤' + f[5] + '/' + st.f.pmax + ' · Boss ' + (st.f.bmax ? Math.round(f[7] / st.f.bmax * 100) : '?') + '%' : '';
+    return '<div class="pl' + (p.pid === sel ? ' sel' : '') + '" data-pid="' + esc(p.pid) + '"><div class="top"><span><span class="dot ' + (isOnline(p) ? (inF ? 'fight' : 'on') : '') + '"></span><b>' + shortId(p.pid) + '</b></span><span class="sub">' + (isOnline(p) ? '在线' : '最后 ' + mdhm(p.last)) + '</span></div>' +
+      '<div class="sub">' + esc(devStr(p.dev)) + '</div><div class="sub">' + line + hp + '</div>' +
+      '<div class="sub">' + esc((st.cn || st.char || '?') + ' · ' + (SUBN[st.sub] || st.sub || '?') + ' · ' + (st.mn || st.map || '?')) + '</div></div>';
+  }).join('');
+}
+$('plList').addEventListener('click', function (e) { var el = e.target.closest('.pl'); if (!el) return; select(el.getAttribute('data-pid')); });
+$('showOff').onchange = function () { dirty = true; };
+function select(pid) { sel = pid; view = { mode: 'live' }; plogKey = ''; dirty = true; renderFightSel(); }
+function renderFeed() {
+  $('glog').innerHTML = gfeed.slice(-200).reverse().map(function (x) { return '<div><time>' + hhmmss(x.t) + '</time><span class="who">' + shortId(x.pid).slice(3) + '</span><span class="' + x.c + '">' + esc(x.s) + '</span></div>'; }).join('') || '<div class="empty">暂无事件</div>';
+}
+var plogKey = '';
+function renderPlog() {
+  var p = players[sel]; if (!p) { $('plog').innerHTML = ''; return; }
+  var evs = view.mode === 'replay' && recs[view.fid] ? recs[view.fid].events : p.events, k = sel + ':' + view.mode + ':' + evs.length; if (k === plogKey) return; plogKey = k;
+  var sk = p.skew || 0;
+  $('plog').innerHTML = evs.slice(-150).reverse().map(function (e) { var x = evText(e[1], e[2] || {}); return x ? '<div><time>' + hhmmss(e[0] + sk) + '</time><span class="' + x[1] + '">' + esc(x[0]) + '</span></div>' : ''; }).join('') || '<div class="empty">暂无事件</div>';
+}
+function renderSessions() {
+  var a = Object.keys(sessions).map(function (k) { return sessions[k]; }).sort(function (x, y) { return y.start - x.start; }).slice(0, 120);
+  $('sesCount').textContent = a.length;
+  $('sesBody').innerHTML = a.map(function (s) {
+    var res = s.result === 'win' ? '<span class="win">胜利</span>' : s.result === 'lose' ? '<span class="lose">战败</span>' : s.result === 'quit' ? '<span class="quit">退出</span>' : (s.live ? '<span class="pill warn">进行中</span>' : '—');
+    var has = recs[s.fid] && recs[s.fid].frames.length > 5;
+    return '<tr class="' + (has ? 'click' : '') + '" data-fid="' + esc(s.fid) + '" data-pid="' + esc(s.pid) + '"><td>' + mdhm(s.start) + '</td><td>' + shortId(s.pid) + (has ? ' 🎞' : '') + '</td><td>' + esc(devStr(s.dev)) + '</td><td>' + esc(s.cn || s.char) + '</td><td>' + esc(SUBN[s.sub] || s.sub || '') + '</td><td>' + esc((s.mn || s.map || '') + ' / ' + (s.bn || s.boss || '')) + '</td><td>' + diffStr(s.lvl, s.nm) + '</td><td>' + res + '</td><td>' + fmtDur(s.dur) + '</td><td>' + (s.hits != null ? s.hits : '') + '</td><td>' + (s.result === 'win' ? '0%' : s.bossPct != null ? s.bossPct + '%' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="11" class="empty">暂无对局</td></tr>';
+}
+$('sesBody').addEventListener('click', function (e) { var tr = e.target.closest('tr'); if (!tr) return; var fid = tr.getAttribute('data-fid'), pid = tr.getAttribute('data-pid'); if (!recs[fid]) return; sel = pid; P(pid); view = { mode: 'replay', fid: fid, t: 0, playing: true }; plogKey = ''; dirty = true; renderFightSel(); });
+$('bClear').onclick = function () { if (!confirm('清空本机保存的对局列表？（服务器上的玩家摘要仍会重新出现）')) return; sessions = {}; saveSessions(); dirty = true; };
+
+/* ---------- 迷你地图 / 回放 ---------- */
+var view = { mode: 'live' }, cv = $('mini'), cx = cv.getContext('2d');
+function renderFightSel() {
+  var p = players[sel], fs = Object.keys(recs).filter(function (k) { return recs[k].info.pid === sel; });
+  $('fightSel').innerHTML = '<option value="">— 选择本机录到的对局回放 —</option>' + fs.map(function (k) { var r = recs[k], f = r.frames[0]; return '<option value="' + esc(k) + '"' + (view.fid === k ? ' selected' : '') + '>' + (f ? hhmmss(f[0] + (p && p.skew || 0)) : '') + ' ' + esc(r.info.st && r.info.st.f ? r.info.st.f.bn : '') + '</option>'; }).join('');
+}
+$('fightSel').onchange = function () { var v = this.value; if (!v) return; view = { mode: 'replay', fid: v, t: 0, playing: true }; plogKey = ''; };
+$('bLive').onclick = function () { view = { mode: 'live' }; plogKey = ''; };
+$('bPlay').onclick = function () { var p = players[sel]; if (!p) return; var fid = view.fid || p.fid || Object.keys(recs).filter(function (k) { return recs[k].info.pid === sel; }).pop(); if (!fid || !recs[fid]) return; if (view.mode === 'replay') view.playing = !view.playing; else view = { mode: 'replay', fid: fid, t: 0, playing: true }; plogKey = ''; };
+$('scrub').oninput = function () { var r = view.fid && recs[view.fid]; if (!r) { var p = players[sel]; if (!p || !p.fid) return; view = { mode: 'replay', fid: p.fid, t: 0, playing: false }; r = recs[p.fid]; } if (view.mode !== 'replay') view = { mode: 'replay', fid: view.fid, t: 0, playing: false }; var fr = r.frames; if (!fr.length) return; view.t = fr[0][0] + (fr[fr.length - 1][0] - fr[0][0]) * this.value / 1000; view.playing = false; };
+function frameAt(fr, t) {
+  if (!fr.length) return null; if (t <= fr[0][0]) return fr[0]; var n = fr.length; if (t >= fr[n - 1][0]) return fr[n - 1];
+  var lo = 0, hi = n - 1; while (hi - lo > 1) { var m = (lo + hi) >> 1; if (fr[m][0] <= t) lo = m; else hi = m; }
+  var a = fr[lo], b = fr[hi], k = (t - a[0]) / Math.max(1, b[0] - a[0]); if (b[0] - a[0] > 1500) return a;
+  var o = a.slice(); for (var i = 1; i <= 4; i++) o[i] = a[i] + (b[i] - a[i]) * k; return o;
+}
+var lastTick = performance.now();
+function draw() {
+  var tnow = performance.now(), dt = tnow - lastTick; lastTick = tnow;
+  var W = 1194, H = 834, p = players[sel];
+  cx.fillStyle = '#07060c'; cx.fillRect(0, 0, W, H);
+  cx.strokeStyle = 'rgba(255,255,255,.05)'; cx.lineWidth = 1;
+  for (var gx = 0; gx <= W; gx += 60) { cx.beginPath(); cx.moveTo(gx, 0); cx.lineTo(gx, H); cx.stroke(); }
+  for (var gy = 0; gy <= H; gy += 60) { cx.beginPath(); cx.moveTo(0, gy); cx.lineTo(W, gy); cx.stroke(); }
+  var fr = null, rec = null, t = 0, st = p && p.st, label = '';
+  if (p) {
+    if (view.mode === 'replay' && recs[view.fid]) {
+      rec = recs[view.fid]; fr = rec.frames; st = rec.info.st;
+      if (fr.length) { if (!view.t) view.t = fr[0][0]; if (view.playing) { view.t += dt; if (view.t >= fr[fr.length - 1][0]) { view.t = fr[fr.length - 1][0]; view.playing = false; } } t = view.t; }
+      label = '回放 ' + (fr.length ? fmtDur((t - fr[0][0]) / 1000) + ' / ' + fmtDur((fr[fr.length - 1][0] - fr[0][0]) / 1000) : '');
+      $('scrub').value = fr.length > 1 ? Math.round((t - fr[0][0]) / (fr[fr.length - 1][0] - fr[0][0]) * 1000) : 1000;
+    } else {
+      fr = p.frames; t = Date.now() - (p.skew || 0) - 1300; /* 延迟 1.3 秒平滑播放 */
+      label = '实时（约 1.5 秒延迟）'; $('scrub').value = 1000;
+    }
+  }
+  $('ptime').textContent = label || '--';
+  $('bLive').className = 'btn sm' + (view.mode === 'live' ? ' pri' : ''); $('bPlay').textContent = view.mode === 'replay' && view.playing ? '❚❚ 暂停' : '▶ 回放';
+  var f = fr ? frameAt(fr, t) : null, inF = st && st.f;
+  if (!p) { cx.fillStyle = '#7d7298'; cx.font = '36px sans-serif'; cx.textAlign = 'center'; cx.fillText('点左侧玩家查看实时画面', W / 2, H / 2); }
+  else if (!f || (view.mode === 'live' && !inF)) {
+    cx.fillStyle = '#a99cc0'; cx.font = '34px sans-serif'; cx.textAlign = 'center';
+    cx.fillText(st ? ((MODE[st.mode] || '') + (st.mode === 'menu' ? ' · ' + (SCREEN[st.screen] || '') : '')) : '等待数据…', W / 2, H / 2 - 10);
+    cx.font = '22px sans-serif'; cx.fillText(isOnline(p) ? '玩家不在战斗中' : '玩家已离线', W / 2, H / 2 + 30);
+  } else {
+    var mm = f[9];
+    if (mm >= 1 && mm <= 4) { cx.fillStyle = 'rgba(255,190,80,.07)'; cx.fillRect(0, 0, W, H); }
+    if (mm === 5) { cx.fillStyle = 'rgba(255,255,200,.06)'; cx.fillRect(0, 0, W, H); }
+    /* 轨迹 */
+    cx.strokeStyle = 'rgba(120,220,255,.35)'; cx.lineWidth = 3; cx.beginPath(); var started = false;
+    for (var i = 0; i < fr.length; i++) { var q = fr[i]; if (q[0] < t - 2500) continue; if (q[0] > t) break; if (!started) { cx.moveTo(q[1], q[2]); started = true; } else cx.lineTo(q[1], q[2]); }
+    if (started) { cx.lineTo(f[1], f[2]); cx.stroke(); }
+    /* Boss */
+    var bmax = st.f.bmax || 1, bp = Math.max(0, Math.min(1, f[7] / bmax));
+    cx.fillStyle = mm === 5 ? '#c8a050' : '#d0405a'; cx.beginPath(); cx.arc(f[3], f[4], 44, 0, 7); cx.fill();
+    cx.strokeStyle = '#ffd27a'; cx.lineWidth = 8; cx.beginPath(); cx.arc(f[3], f[4], 58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bp); cx.stroke();
+    cx.fillStyle = '#fff'; cx.font = 'bold 22px sans-serif'; cx.textAlign = 'center'; cx.fillText(st.f.bn || 'Boss', f[3], f[4] - 70);
+    /* 玩家 */
+    var blink = f[12] && Math.floor(tnow / 120) % 2;
+    cx.fillStyle = blink ? 'rgba(127,224,255,.35)' : '#7fe0ff'; cx.beginPath(); cx.arc(f[1], f[2], 14, 0, 7); cx.fill();
+    cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.stroke();
+    if (f[6] > 0) { cx.strokeStyle = 'rgba(143,216,255,.8)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(f[1], f[2], 24, 0, 7); cx.stroke(); }
+    /* 顶部 HUD */
+    cx.textAlign = 'left'; cx.font = 'bold 24px sans-serif'; cx.fillStyle = '#ffd27a';
+    cx.fillText('阶段 ' + (['', 'I', 'II', 'III', 'IV'][f[8]] || f[8]) + ' · ' + (MMN[mm] || '?') + ' · 子弹 ' + f[11], 20, 36);
+    cx.fillStyle = '#2a2440'; cx.fillRect(20, 50, 500, 14); cx.fillStyle = '#ff5a6a'; cx.fillRect(20, 50, 500 * bp, 14);
+    cx.fillStyle = '#fff'; cx.font = '18px sans-serif'; cx.fillText('Boss ' + Math.ceil(f[7]) + ' / ' + bmax, 530, 63);
+    cx.fillText('❤ ' + f[5] + ' / ' + st.f.pmax + (f[6] ? '  🛡' + f[6] : '') + '   能量 ' + f[10] + '%', 20, H - 20);
+    /* 最近事件飘字 */
+    var evs = rec ? rec.events : p.events, y = 100;
+    cx.font = '20px sans-serif';
+    for (var j = evs.length - 1; j >= 0 && y < 260; j--) { var e = evs[j]; if (e[0] > t || e[0] < t - 3000) continue; var x = evText(e[1], e[2] || {}); if (!x) continue; cx.globalAlpha = 1 - (t - e[0]) / 3000; cx.fillStyle = x[1] === 'hit' ? '#ff8a9a' : x[1] === 'skill' ? '#b8a8ff' : x[1] === 'good' ? '#8ff0b0' : '#ffd08a'; cx.textAlign = 'right'; cx.fillText(x[0], W - 20, y); y += 28; }
+    cx.globalAlpha = 1;
+  }
+  /* 侧栏信息 */
+  if (p) {
+    $('vtitle').innerHTML = esc(shortId(p.pid)) + ' <span class="pill ' + (isOnline(p) ? 'ok' : '') + '">' + (isOnline(p) ? '在线' : '离线') + '</span> <span class="pill">' + esc(devStr(p.dev)) + '</span>';
+    var s2 = st || {}, bars = '';
+    if (f && s2.f) {
+      bars += '<div>玩家生命 ' + f[5] + ' / ' + s2.f.pmax + '<div class="bar"><i style="width:' + Math.max(0, f[5] / s2.f.pmax * 100) + '%;background:#ff6a7a"></i></div></div>';
+      bars += '<div>Boss ' + Math.ceil(f[7]) + ' / ' + s2.f.bmax + '<div class="bar"><i style="width:' + Math.max(0, f[7] / s2.f.bmax * 100) + '%;background:#ffb04a"></i></div></div>';
+    }
+    $('vbars').innerHTML = bars;
+    $('vinfo').innerHTML = esc('角色 ' + (s2.cn || s2.char || '?') + ' · 小技能 ' + (SUBN[s2.sub] || s2.sub || '?') + ' · 地图 ' + (s2.mn || s2.map || '?') + ' · 难度 ' + diffStr(s2.lvl, s2.nm) + (s2.f ? ' · 用时 ' + fmtDur(s2.f.t) + ' · 受伤 ' + s2.f.hits + ' · 擦弹 ' + s2.f.gr : '') + (p.dev ? ' · 屏幕 ' + p.dev.vw + '×' + p.dev.vh + ' · 版本 ' + p.dev.ver : '') + (p.visits ? ' · 第 ' + p.visits + ' 次打开' : ''));
+  }
+  renderPlog();
+  requestAnimationFrame(draw);
+}
+function startApp() {
+  connectAll();
+  requestAnimationFrame(draw);
+  setInterval(function () { $('clock').textContent = hhmmss(Date.now()) + '（本机时间）'; renderPlayers(); if (dirty) { dirty = false; renderSessions(); renderFightSel(); } if (feedDirty) { feedDirty = false; renderFeed(); } }, 500);
+  renderSessions();
+}
+window.__adm = { players: players, sessions: function () { return sessions; }, conns: conns, select: select, recs: recs };
+})();
+</script>
+</body>
+</html>
