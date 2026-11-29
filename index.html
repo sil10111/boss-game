@@ -4,7 +4,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>window.BUILD_VERSION="v1129-2008";</script>
+<script>window.BUILD_VERSION="v1129-2027";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12903,7 +12903,7 @@ function _drawBanner(ctx, ctrl, ui) {
  *   SubSkillSys.create(id, level, host) -> st        每场战斗创建
  *   SubSkillSys.use(st) / update(st, dt)             发动 / 每帧
  *   SubSkillSys.onHurt(st, dmg, src) -> bool         受击前调用；true = 本次伤害被小技能吸收
- *   SubSkillSys.bossDmgMult(st) / auraDmgMult(st,x,y) / fireRateMult(st) / moveSlow(st,x,y) / speedMult(st) / canFire(st) / silenced(st) / fieldImmune(st) / playerAlpha(st)
+ *   SubSkillSys.bossDmgMult(st) / auraDmgMult(st,x,y) / fireRateMult(st) / incomingDmgMult(st) / moveSlow(st,x,y) / speedMult(st) / canFire(st) / silenced(st) / fieldImmune(st) / playerAlpha(st)
  *   SubSkillSys.drawWorld(ctx, st, t) / updateHud(st) / drawIcon(ctx, id, cx, cy, size, t, opts)
  * host = { F(), P(), W, H, clearRadius(x,y,r), addText(...), sparks(...), addFx(...), addEnergy(v,raw), sfx(name), inputVec() }
  */
@@ -12946,9 +12946,9 @@ var SUBSKILLS = [
     desc: '4 秒内移速 +40%，并免疫 Boss 场控的推动、牵引与减速。',
     tip: '对付狂风、洋流、引力、滞水区、时滞领域。' },
   { id: 'berserk', name: '狂暴', en: 'Berserk', tag: '爆发', color: '#FF5A3A', cd: 38,
-    dur: 5.5, rate: 1.7, radius: 180, radiusPerLevel: 4, vuln: 1.2, slow: 0.7,
-    desc: '5.5 秒内攻速 +70%，并展开 180 像素的赤红光环：范围内的敌人受伤 +20%、移速 −30%。',
-    tip: '必须贴近敌人才吃得到光环。爆发窗口短，贴近有风险。' }
+    dur: 5.5, rate: 1.7, radius: 180, radiusPerLevel: 4, vuln: 1.25, slow: 0.7, selfVuln: 1.15,
+    desc: '5.5 秒内攻速 +70%，并展开 180 像素的赤红光环：范围内的敌人受伤 +25%、移速 −30%。期间自身受伤 +15%。',
+    tip: '必须贴近敌人才吃得到光环。爆发窗口短，贴近有风险，自己也会更脆。' }
 ];
 var SFX = { heal: 'skill', shield: 'skill_shield', phase: 'skill_time', blink: 'skill_slash', charge: 'ult', disrupt: 'skill_frost', weaken: 'skill_snipe', sprint: 'wind', berserk: 'enrage' };
 
@@ -12979,7 +12979,7 @@ function numLine(p) {
     case 'disrupt': return '清弹半径 ' + p.radius + ' · 压制 ' + p.silence + 's';
     case 'weaken': return 'Boss 受伤 ×' + p.mult + ' · ' + p.dur + 's';
     case 'sprint': return '移速 ×' + p.speed + ' · ' + p.dur + 's · 免场控';
-    case 'berserk': return '攻速 +' + Math.round((p.rate - 1) * 100) + '% · 光环 ' + p.radius + 'px · ' + p.dur + 's';
+    case 'berserk': return '攻速 +' + Math.round((p.rate - 1) * 100) + '% · 敌伤 +' + Math.round((p.vuln - 1) * 100) + '% · 己伤 +' + Math.round((p.selfVuln - 1) * 100) + '%';
   }
   return '';
 }
@@ -13384,6 +13384,7 @@ function bossDmgMult(st) {
 }
 function auraDmgMult(st, x, y) { return inAura(st, x, y) ? st.p.vuln : 1; }
 function fireRateMult(st) { return st && st.berserkT > 0 ? st.p.rate : 1; }
+function incomingDmgMult(st) { return st && st.berserkT > 0 ? (st.p.selfVuln || 1.15) : 1; }
 function moveSlow(st, x, y) { return inAura(st, x, y) ? st.p.slow : 1; }
 function speedMult(st) { if (!st) return 1; if (st.sprintT > 0) return st.p.speed; if (st.phaseT > 0) return st.p.speed; return 1; }
 function canFire(st) { return !(st && st.phaseT > 0); }
@@ -13516,7 +13517,7 @@ window.SubSkillSys = {
   list: SUBSKILLS, get: byId, params: params, numLine: numLine, drawIcon: drawIcon,
   initDom: initDom, renderScreen: renderScreen, animateScreen: animateScreen,
   create: create, use: use, update: update, onHurt: onHurt,
-  bossDmgMult: bossDmgMult, auraDmgMult: auraDmgMult, fireRateMult: fireRateMult, moveSlow: moveSlow, inAura: inAura,
+  bossDmgMult: bossDmgMult, auraDmgMult: auraDmgMult, fireRateMult: fireRateMult, incomingDmgMult: incomingDmgMult, moveSlow: moveSlow, inAura: inAura,
   speedMult: speedMult, canFire: canFire, silenced: silenced, fieldImmune: fieldImmune,
   playerAlpha: playerAlpha, isActive: active, drawWorld: drawWorld, updateHud: updateHud
 };
@@ -21105,6 +21106,8 @@ function hurtPlayer(dmg, src) {
     au('sfx', 'hit'); return false;
   }
   var cho = CH('onHurt'); if (cho && cho(NC_API, dmg, src)) { TME('block', { by: 'char' }); return false; } /* 角色自带减伤（梵钟·铎 钟甲） */
+  /* 狂暴自身易伤：真正扣血时 ×1.15。护盾 / 坚甲 / 虚化仍整次挡住。生命用小数累计，桃心按比例显示。 */
+  if (F.SS && SSX().incomingDmgMult) dmg *= SSX().incomingDmgMult(F.SS);
   P.hp -= dmg;
   P.invuln = F.ps.hurtInvuln || 3;
   P.hurtFlash = 0.25;
@@ -21116,7 +21119,8 @@ function hurtPlayer(dmg, src) {
   addEnergy(ENERGY().onHurt || 15, true);
   F.shake = Math.max(F.shake, dmg >= 2 ? 0.6 : 0.45); F.flashW = 0.25;
   if (window.CamFX) window.CamFX.hurt(dmg);
-  addText(P.x, P.y - 30, '-' + dmg, '#ff6a7a', 26);
+  var dshow = Math.round(dmg * 100) / 100;
+  addText(P.x, P.y - 30, '-' + (dshow === (dshow | 0) ? String(dshow) : dshow.toFixed(2)), '#ff6a7a', 26);
   sparks(P.x, P.y, 20, '#ff8a9a', 320);
   au('sfx', 'hit');
   if (P.hp <= 0) { P.hp = 0; endFight(false); }
@@ -22033,7 +22037,21 @@ function drawHUD(ctx, t) {
   ctx.restore(); ctx.save(); if (HK !== 1) ctx.scale(HK, HK);
   /* 生命 / 护盾 */
   var hx = HL.hx, hy = HL.hy, HPR = HL.perRow || 10, HROWS = Math.max(1, Math.ceil(P.maxHp / HPR));
-  for (i = 0; i < P.maxHp; i++) heart(ctx, hx + (i % HPR) * 25, hy + Math.floor(i / HPR) * 24, 22, i < P.hp ? (P.invuln > 0 && Math.sin(t * 30) > 0 ? '#ffd0d8' : '#ff4a6a') : 'rgba(255,255,255,0.16)');
+  var hfill = (P.invuln > 0 && Math.sin(t * 30) > 0 ? '#ffd0d8' : '#ff4a6a'), hempty = 'rgba(255,255,255,0.16)';
+  for (i = 0; i < P.maxHp; i++) {
+    var hxx = hx + (i % HPR) * 25, hyy = hy + Math.floor(i / HPR) * 24, hf = P.hp - i;
+    if (hf >= 0.995) heart(ctx, hxx, hyy, 22, hfill);
+    else if (hf <= 0.01) heart(ctx, hxx, hyy, 22, hempty);
+    else {
+      heart(ctx, hxx, hyy, 22, hempty);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(hxx - 12, hyy - 4 + 24 * (1 - hf), 24, 24 * hf + 2);
+      ctx.clip();
+      heart(ctx, hxx, hyy, 22, hfill);
+      ctx.restore();
+    }
+  }
   var sx = hx - 6, sy = 52 + (HROWS - 1) * 24;
   for (i = 0; i < P.shields; i++) { ctx.fillStyle = '#7fd8ff'; ctx.beginPath(); ctx.moveTo(sx + i * 22 + 9, sy); ctx.lineTo(sx + i * 22 + 18, sy + 7); ctx.lineTo(sx + i * 22 + 9, sy + 18); ctx.lineTo(sx + i * 22, sy + 7); ctx.closePath(); ctx.fill(); }
   var ax = sx + P.shields * 22 + (P.shields ? 8 : 0);
@@ -22311,6 +22329,7 @@ function boot() {
     window.__game = {
       G: G, get F() { return F; }, IN: IN,
       damageBoss: function (n) { return F ? hitBoss(n, F.boss.x, F.boss.y, {}) : 0; },
+      god: function (v) { if (arguments.length) GOD = !!v; return !!GOD; },
       hurt: function (n) { return F ? hurtPlayer(n || 1, 'debug') : false; },
       skill: function () { IN.skillQ = true; }, sub: function () { IN.subQ = true; }, ult: function () { if (F) F.P.energy = 100; IN.ultQ = true; },
       nc: NC_API, switchBoss: function (id) { if (F) switchBoss(id); },
