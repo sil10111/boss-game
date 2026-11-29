@@ -4,7 +4,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script>window.BUILD_VERSION="v1129-1801";</script>
+<script>window.BUILD_VERSION="v1129-1814";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,6 +75,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .cards.six .ccard{width:172px;}
 .cards.six .ccard canvas{left:-17px;}
 .cards.six .ccard .nm{font-size:21px;}
+#chars .cards.seven{gap:9px;}
+.cards.seven .ccard{width:152px;}
+.cards.seven .ccard canvas{left:-27px;}
+.cards.seven .ccard .nm{font-size:19px;}
+.cards.seven .ccard .st{font-size:12px;padding:0 4px;}
 #maps .cards.many{flex-wrap:wrap;gap:12px 18px;top:106px;align-content:flex-start;}
 .cards.many .mcard{height:304px;}
 .cards.many .mcard canvas{height:150px;}
@@ -100,6 +105,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07060c;color:#f3ead
 .ui-phone .cards.six .ccard{width:206px;}
 .ui-phone .cards.six .ccard canvas{left:0;}
 .ui-phone .cards.six .ccard .nm{font-size:24px;}
+.ui-phone .cards.seven .ccard .st{font-size:15px;}
 /* difficulty */
 #diff .panel{position:absolute;left:177px;width:840px;top:120px;height:560px;border-radius:22px;background:rgba(14,11,24,.9);border:1px solid rgba(255,255,255,.14);padding:28px 40px;}
 #diff .big{font-size:72px;font-weight:900;text-align:center;color:#ffd27a;text-shadow:0 0 24px rgba(255,180,80,.5);}
@@ -5644,111 +5650,113 @@ var CHARACTERS = [
     name: '绯刃·燕',
     title: '樱刃舞者',
     style: '近身剑舞 · 高风险高回报',
-    speed: 330,              // px/s
+    speed: 345,              // px/s（v2：330→345）
     hitboxRadius: 3.5,       // px，全角色最小
     hp: 10,
     palette: { primary: '#E8355A', secondary: '#FFB7C9', dark: '#2A0E1C', accent: '#F5E6C8', glow: 'rgba(255,90,130,0.6)' },
     visual: '纤细的人形剑士，高马尾随移动甩动；绯红短羽织（#E8355A）下摆碎成三片燕尾，内衬樱粉（#FFB7C9），腰系象牙白（#F5E6C8）绳结；右手反握一柄细长太刀，刀身常驻一道粉白残光弧；背后漂浮 3 片樱花瓣（=刃舞层数，满层变 5 片并发光）。剪影：前倾、尖、碎，像一只燕子。',
-    normal: { name: '月牙剑气', type: 'arc', fireRate: 5, damage: 6, range: 300, outOfRangeMult: 0.4, desc: '朝 Boss 挥出月牙形剑气；300px 内全额伤害，超出后剑气衰减为 40%。' },
-    active: { name: '燕返', cooldown: 8, damage: 50, dashDistance: 200, invuln: 0.3, desc: '朝摇杆方向瞬斩 200px，冲刺中 0.3 秒无敌并清掉路径上 30px 宽的弹；结束时 Boss 在 300px 内则追加一斩 50 伤，并 +2 层刃舞。' },
+    normal: { name: '月牙剑气', type: 'arc', fireRate: 5.5, damage: 7.5, range: 340, outOfRangeMult: 0.5, desc: '每秒 5.5 道月牙剑气 × 7.5 伤；340px 内全额伤害，超出后衰减为 50%。' },
+    active: { name: '燕返', cooldown: 6.5, damage: 75, dashDistance: 200, invuln: 0.4, desc: '朝摇杆方向瞬斩 200px，冲刺中 0.4 秒无敌并清掉路径上 30px 宽的弹；结束时 Boss 在 300px 内则追加一斩 75 伤，并 +2 层刃舞。' },
     passives: [
       { name: '刃舞', desc: '在剑气有效距离内每持续 1 秒 +1 层（每层 +4% 伤害，最多 5 层 = +20%）；受伤清空，离开距离 1.5 秒后每秒 −1 层。' },
       { name: '擦锋', desc: '擦弹回能 ×2。' }
     ],
-    ult: { name: '千樱乱舞', damage: 170, duration: 1.8, invuln: 1.8, clearRadius: 260, desc: '1.8 秒内连斩 10 次（共 170 伤，硬直中吃弱点倍率），全程无敌；释放瞬间清除身边 260px 内敌弹。' },
+    ult: { name: '千樱乱舞', damage: 230, duration: 1.8, invuln: 1.8, clearRadius: 260, desc: '1.8 秒内连斩 10 次（共 230 伤，硬直中吃弱点倍率），全程无敌；释放瞬间清除身边 260px 内敌弹。' },
     tips: '贴着 Boss 下方的安全带移动，用燕返穿过弹幕缝补伤害；硬直时冲到 Boss 正下方吃满刃舞。',
     strengths: '判定最小、速度最快、满层后输出最高、擦弹回能快。',
     weaknesses: '要进入 Boss 下方高密区域才有全额伤害；被打一下就掉层，新手输出会明显偏低。',
-    sim: { normalDps: 30, uptimeFactor: 1.0, pressureSens: 1.4, weakApply: 1.0, grazeMult: 2.0, hitMult: 1.15 }
+    sim: { normalDps: 41.25, uptimeFactor: 1.0, pressureSens: 1.4, weakApply: 1.0, grazeMult: 2.0, hitMult: 1.15 }
   },
   {
     id: 'sniper',
     name: '霜弦·澄',
     title: '冰原狙手',
     style: '远程狙击 · 站桩蓄力',
-    speed: 240,
+    speed: 260,              // v2：240→260
     focusSpeedMult: 0.5,
-    hitboxRadius: 4.5,
+    hitboxRadius: 4.2,       // v2：4.5→4.2
     hp: 10,
     palette: { primary: '#5EC8F2', secondary: '#E6F7FF', dark: '#13304A', accent: '#B9A6FF', glow: 'rgba(120,210,255,0.6)' },
     visual: '披长斗篷的弓手，斗篷是冰蓝（#5EC8F2）到雪白（#E6F7FF）的渐变，下摆结着冰棱锯齿；兜帽边缘一圈白色毛领；手持一把比身体还高的冰晶长弓，弓臂由六角冰片拼成，弦是淡紫光线（#B9A6FF）。凝神时脚下展开一圈六角雪花法阵，弓身冒冷雾。剪影：高、直、竖长。',
-    normal: { name: '冰晶矢', type: 'pierce', fireRate: 2.5, damage: 8, range: Infinity, desc: '单发直线穿透箭，射程无限。' },
-    active: { name: '霜穿', cooldown: 12, damage: 120, chargeTime: 0.6, chargeMoveMult: 0.4, outsideStunWeakMult: 1.2, desc: '蓄力 0.6 秒（移速 −60%）后放出贯穿光束，120 伤并必定命中弱点：非硬直 ×1.2，硬直中按该 Boss 弱点倍率。' },
+    normal: { name: '冰晶矢', type: 'pierce', fireRate: 2.8, damage: 9.4, range: Infinity, desc: '每秒 2.8 发直线穿透箭 × 9.4 伤，射程无限。' },
+    active: { name: '霜穿', cooldown: 10, damage: 140, chargeTime: 0.6, chargeMoveMult: 0.4, outsideStunWeakMult: 1.2, desc: '蓄力 0.6 秒（移速 −60%）后放出贯穿光束，140 伤并必定命中弱点：非硬直 ×1.2，硬直中按该 Boss 弱点倍率。' },
     passives: [
       { name: '凝神', desc: '移速低于 30% 持续 0.6 秒进入凝神：普攻 +40% 伤害，箭矢变成冰锥；移动超过 0.3 秒解除。' },
       { name: '寒霜印记', desc: '冰晶矢命中同一 Boss 累计 20 次后，下一发霜穿冷却 −3 秒。' }
     ],
-    ult: { name: '冰界', damage: 120, freeze: 2.0, invuln: 1.0, desc: '全屏敌弹冻结 2 秒后碎裂消失（冻结期间仍有判定，别撞上去），自身 1 秒无敌，对 Boss 120 伤。' },
+    ult: { name: '冰界', damage: 180, freeze: 2.0, invuln: 1.0, desc: '全屏敌弹冻结 2 秒后碎裂消失（冻结期间仍有判定，别撞上去），自身 1 秒无敌，对 Boss 180 伤。' },
     tips: '提前走到下一招的安全巷再站定，凝神越久越赚；霜穿留给硬直或 Boss 冲刺落地的恢复窗。',
     strengths: '射程无限、站位安全、单发爆发高，硬直窗口收益好。',
     weaknesses: '移速慢、要站定才打得满；快速追踪和横扫类弹幕会逼你一直走，输出掉得很厉害。',
-    sim: { normalDps: 20, uptimeFactor: 1.0, pressureSens: 1.0, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.05 }
+    sim: { normalDps: 26.32, uptimeFactor: 1.0, pressureSens: 1.0, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.05 }
   },
   {
     id: 'drone',
     name: '机巧·铃',
     title: '蜂巢工匠',
     style: '召唤浮游炮 · 稳定持续',
-    speed: 280,
+    speed: 295,              // v2：280→295
     hitboxRadius: 4.5,
     hp: 10,
     palette: { primary: '#F2B233', secondary: '#3A3F4B', dark: '#1B1E26', accent: '#5CF2C2', glow: 'rgba(92,242,194,0.55)' },
     visual: '矮个子工匠少女，戴大号黄铜护目镜（#F2B233），工装背带裤是石墨灰（#3A3F4B），背着一个六角蜂巢背包，六个格子里亮着薄荷绿指示灯（#5CF2C2）。身边环绕两台六角形黄铜浮游炮，每台下面有螺旋桨，炮口亮薄荷绿；蜂巢展开时背包格子弹开再飞出两台。剪影：圆、矮、周围有卫星。',
-    normal: { name: '电弧手铳 + 浮游炮', type: 'auto', fireRate: 4, damage: 3, drones: 2, droneFireRate: 3, droneDamage: 2.6, desc: '本体 4 发/秒 × 3 伤；两台浮游炮各 3 发/秒 × 2.6 伤，自动锁定 Boss，玩家躲弹时也不停火。' },
-    active: { name: '蜂巢展开', cooldown: 18, duration: 8, extraDrones: 2, desc: '8 秒内额外放出 2 台浮游炮（共 4 台）。' },
+    normal: { name: '电弧手铳 + 浮游炮', type: 'auto', fireRate: 4, damage: 3.8, drones: 2, droneFireRate: 3, droneDamage: 3.4, desc: '本体 4 发/秒 × 3.8 伤；两台浮游炮各 3 发/秒 × 3.4 伤，自动锁定 Boss，玩家躲弹时也不停火。' },
+    active: { name: '蜂巢展开', cooldown: 15, duration: 9, extraDrones: 2, desc: '9 秒内额外放出 2 台浮游炮（共 4 台）。' },
     passives: [
       { name: '护卫协议', desc: '每台浮游炮每 8 秒可替你挡下一颗贴身敌弹（激光、大玉挡不住）。' },
       { name: '机械精度', desc: '浮游炮打弱点只吃一半倍率（例如 1.6× → 1.3×），换来全程不停火。' }
     ],
-    ult: { name: '过载齐射', damage: 180, duration: 2.5, invuln: 1.0, clearRadius: 180, desc: '所有浮游炮 2.5 秒内连射追踪导弹（共 180 伤），清除自身和每台浮游炮周围 180px 内敌弹，自身 1 秒无敌。' },
+    ult: { name: '过载齐射', damage: 230, duration: 2.5, invuln: 1.0, clearRadius: 180, desc: '所有浮游炮 2.5 秒内连射追踪导弹（共 230 伤），清除自身和每台浮游炮周围 180px 内敌弹，自身 1 秒无敌。' },
     tips: '专心躲弹，输出交给浮游炮；在大招和蜂巢之间留间隔，保证随时有挡弹的浮游炮。',
     strengths: '输出最稳，几乎不受走位影响；挡弹给新手很大容错。',
     weaknesses: '爆发最低，硬直窗口收益少；高手用她上限不如绯刃和霜弦。',
-    sim: { normalDps: 12, droneDps: 15.6, uptimeFactor: 1.0, pressureSens: 0.9, weakApply: 1.0, droneWeakApply: 0.5, grazeMult: 1.0, hitMult: 1.0 }
+    sim: { normalDps: 15.2, droneDps: 20.4, uptimeFactor: 1.0, pressureSens: 0.9, weakApply: 1.0, droneWeakApply: 0.5, grazeMult: 1.0, hitMult: 1.0 }
   },
   {
     id: 'tank',
     name: '磐岳',
     title: '熔岩重盾',
     style: '重装近战 · 抗压反击',
-    speed: 215,
-    hitboxRadius: 6,
+    speed: 235,              // v2：215→235
+    hitboxRadius: 5.5,       // v2：6→5.5
+    armorRegen: 25,          // v2：坚甲回复 30→25 秒（game.js 读取）
     hp: 10,
     palette: { primary: '#6B4A3A', secondary: '#FF7A2E', dark: '#241712', accent: '#C9C1B6', glow: 'rgba(255,122,46,0.55)' },
     visual: '宽肩矮壮的岩甲战士，全身是玄武岩板甲（#6B4A3A），甲片缝隙流着熔岩橙光（#FF7A2E）；左臂一面比身体还宽的半圆塔盾，盾面嵌三道熔岩纹；右手一门短粗的散弹臂炮，炮口有冷却鳍片。护甲层数显示为肩上两块浮石。剪影：方、宽、下盘重，和绯刃正好相反。',
-    normal: { name: '熔岩散弹', type: 'spread', fireRate: 3, pellets: 5, damage: 2.4, spreadDeg: 28, closeRange: 320, farHitFrac: 0.55, desc: '每发 5 颗弹丸、28° 扇形；320px 内基本全中，更远只中约 55%。' },
-    active: { name: '磐石壁', cooldown: 14, duration: 2.5, arcDeg: 120, reflectDamage: 3, reflectCap: 90, desc: '举盾 2.5 秒，正上方 120° 的敌弹全部挡下，每颗反弹 3 伤（单次最多 90）。举盾时移速 −30%。' },
+    normal: { name: '熔岩散弹', type: 'spread', fireRate: 3.4, pellets: 5, damage: 2.9, spreadDeg: 28, closeRange: 320, farHitFrac: 0.6, desc: '每秒 3.4 发、每发 5 颗弹丸 × 2.9 伤、28° 扇形；320px 内基本全中，更远约中 60%。' },
+    active: { name: '磐石壁', cooldown: 11, duration: 2.5, arcDeg: 120, reflectDamage: 4, reflectCap: 120, desc: '举盾 2.5 秒，正上方 120° 的敌弹全部挡下，每颗反弹 4 伤（单次最多 120）。举盾时移速 −30%。' },
     passives: [
-      { name: '坚甲', desc: '开局 2 层护甲，每层抵一次伤害（不掉血，只给 1 秒无敌）；30 秒没受伤回 1 层，最多 2 层。' },
+      { name: '坚甲', desc: '开局 2 层护甲，每层抵一次伤害（不掉血，只给 1 秒无敌）；25 秒没受伤回 1 层，最多 2 层。' },
       { name: '逆鳞', desc: '掉血后 6 秒内伤害 +30%。' }
     ],
-    ult: { name: '山崩', damage: 150, invuln: 1.5, clearRadius: Infinity, desc: '大盾砸地：清掉全屏敌弹，自身 1.5 秒无敌，对 Boss 150 伤。' },
+    ult: { name: '山崩', damage: 210, invuln: 1.5, clearRadius: Infinity, desc: '大盾砸地：清掉全屏敌弹，自身 1.5 秒无敌，对 Boss 210 伤。' },
     tips: '靠护甲顶着往前压到 320px 内打散弹；举盾挡最密的一波顺便反伤；山崩留给躲不掉的大招。',
     strengths: '容错最高（等于 12 点血起步），近距离持续伤害高，新手最容易活下来。',
     weaknesses: '判定最大、最慢；远了伤害大跌，被横扫和冲刺类招式逼远时输出低。',
-    sim: { normalDps: 36, uptimeFactor: 1.0, pressureSens: 1.2, weakApply: 1.0, grazeMult: 0.8, hitMult: 1.1 }
+    sim: { normalDps: 49.3, uptimeFactor: 1.0, pressureSens: 1.2, weakApply: 1.0, grazeMult: 0.8, hitMult: 1.1 }
   },
   {
     id: 'chrono',
     name: '时砂·暮',
     title: '沙漏术士',
     style: '时间控制 · 辅助爆发',
-    speed: 270,
+    speed: 285,              // v2：270→285
     hitboxRadius: 4,
+    rewindCd: 32,            // v2：回溯冷却 40→32 秒（game.js 读取）
     hp: 10,
     palette: { primary: '#3B2A6B', secondary: '#E3B95A', dark: '#120C26', accent: '#9FE7FF', glow: 'rgba(227,185,90,0.55)' },
     visual: '长袍法师，深靛紫袍（#3B2A6B）上绣金色（#E3B95A）钟表刻度，下摆像沙一样往下流散；头顶悬着一只倒立旋转的小沙漏，沙是冰蓝色（#9FE7FF）；身后一轮半透明的罗马数字表盘缓慢转动，指针指向技能冷却。剪影：钟形长袍 + 头顶沙漏 + 背后圆盘。',
-    normal: { name: '沙漏符弹', type: 'homing', fireRate: 4, damage: 7, desc: '缓慢追踪 Boss 的符弹，几乎不会打空。' },
-    active: { name: '缓时领域', cooldown: 15, duration: 4, radius: 220, bulletSlow: 0.55, bossDamageTaken: 0.20, desc: '以自身为中心 220px 领域持续 4 秒，领域内敌弹减速 55%；期间 Boss 受到的所有伤害 +20%（时痕）。' },
+    normal: { name: '沙漏符弹', type: 'homing', fireRate: 4.5, damage: 10, desc: '每秒 4.5 发追踪 Boss 的符弹 × 10 伤，几乎不会打空。' },
+    active: { name: '缓时领域', cooldown: 11, duration: 4, radius: 220, bulletSlow: 0.55, bossDamageTaken: 0.20, desc: '以自身为中心 220px 领域持续 4 秒，领域内敌弹减速 55%；期间 Boss 受到的所有伤害 +20%（时痕）。' },
     passives: [
       { name: '时滞', desc: '每次硬直延长 0.8 秒。' },
-      { name: '回溯', desc: '每 40 秒，第一次受到的伤害会被回溯抵消（角色闪回 0.5 秒前的位置，不掉血）。' }
+      { name: '回溯', desc: '每 32 秒，第一次受到的伤害会被回溯抵消（角色闪回 0.5 秒前的位置，不掉血）。' }
     ],
-    ult: { name: '停摆', damage: 0, duration: 2.5, storedMult: 1.25, invuln: 1.0, desc: '时间停止 2.5 秒：敌弹冻结且无判定，Boss 停止行动；期间造成的伤害在结束时 ×1.25 一次结算。结束后 1 秒无敌。' },
+    ult: { name: '停摆', damage: 0, duration: 2.5, storedMult: 1.4, invuln: 1.0, desc: '时间停止 2.5 秒：敌弹冻结且无判定，Boss 停止行动；期间造成的伤害在结束时 ×1.4 一次结算。结束后 1 秒无敌。' },
     tips: '缓时领域在弹幕最密时开，既保命又给 Boss 加易伤；停摆留到硬直结束前一刻，相当于把硬直再延长。',
     strengths: '普攻最稳，控制和自保手段多，硬直最长，适合配合硬直爆发。',
     weaknesses: '本体伤害偏低，没有清弹技能，节奏要靠预判。',
-    sim: { normalDps: 28, uptimeFactor: 1.18, pressureSens: 0.8, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.0, stunBonus: 0.8 }
+    sim: { normalDps: 45, uptimeFactor: 1.18, pressureSens: 0.8, weakApply: 1.0, grazeMult: 1.0, hitMult: 1.0, stunBonus: 0.8 }
   }
 ];
 
@@ -5756,6 +5764,34 @@ function getCharacter(id) {
   for (var i = 0; i < CHARACTERS.length; i++) if (CHARACTERS[i].id === id) return CHARACTERS[i];
   return CHARACTERS[0];
 }
+
+/**
+ * 角色数值 v2 基准（2026-11-29 全员上调，详见 design/balance_v2.md）
+ * 新角色请对齐以下区间（1 倍难度、100% 命中的名义值）：
+ *   普攻名义 DPS：26–50（远程/安全型取低端，近身/高风险取高端；sim.normalDps = 射速 × 单发伤害 × 弹丸数）
+ *   主动技冷却 6.5–15 秒；大招伤害 180–230（停摆类按倍率折算）
+ *   移速 235–345 px/s；判定半径 3.5–5.5 px；生命固定 10（用户定值）
+ *   平衡模拟目标（普通玩家、5 级、旧三图平均）：TTK 72–80 秒；完美玩家 5 级 47–76 秒；
+ *   高阶新图同难度比旧图慢约 30–50%。坦克型角色以「容错高、输出中上」定位（磐岳普通 5 级 ≈75 秒）。
+ */
+var CHAR_BASELINE_V2 = {
+  version: 2,
+  normalDpsRange: [26, 50],
+  activeCooldownRange: [6.5, 15],
+  ultDamageRange: [180, 230],
+  speedRange: [235, 345],
+  hitboxRange: [3.5, 5.5],
+  simTargetAvg5x: [72, 80],
+  simTargetPerfect5x: [47, 76],
+  before: {
+    blade:  { normalDps: 30,   speed: 330, active: '8s/50',  ult: 170 },
+    sniper: { normalDps: 20,   speed: 240, active: '12s/120', ult: 120, hitbox: 4.5 },
+    drone:  { normalDps: 27.6, speed: 280, active: '18s/8s', ult: 180 },
+    tank:   { normalDps: 36,   speed: 215, active: '14s/3×90', ult: 150, hitbox: 6 },
+    chrono: { normalDps: 28,   speed: 270, active: '15s', ult: 'x1.25' },
+    storm:  { normalDps: 18,   speed: 300, active: '10s/30+6n', ult: 160 }
+  }
+};
 
 /* ------------------------------------------------------------------ */
 /*  Boss 平衡参数（对应 design/boss.md）                               */
@@ -14594,12 +14630,12 @@ global.NC_BOSS_FX = global.NC_BOSS_FX || {};
  *   1) 追加到 CHARACTERS（balance.js）
  *   2) 注册 CHAR_HOOKS.storm —— game.js 在普攻 / 主动 / 大招 / 命中 / 擦弹 / 每帧 / 绘制时调用
  * 设计（数值为 1 倍难度，伤害随难度 damageMult 放大）：
- *   普攻「雷针」 5 发/秒 × 3.6 伤，直线高速。
+ *   普攻「雷针」 5 发/秒 × 4.4 伤（v2：3.6→4.4），直线高速。
  *   被动「风势」 持续移动 1 秒进入风势：每次普攻额外射出 2 枚风针（各 35% 伤害），移速 +8%；停下 0.5 秒解除。
  *   被动「引雷」 雷针 / 风针命中 Boss 叠 1 层雷印（上限 12）；擦弹也叠 1 层，擦弹回能 ×1.3；3 秒没命中每秒 −2 层。
- *   主动「落雷」 冷却 10 秒：引落雷劈向 Boss，30 + 6 × 雷印层数伤害（满层 102），消耗全部雷印；
+ *   主动「落雷」 冷却 8.5 秒：引落雷劈向 Boss，40 + 7.5 × 雷印层数伤害（满层 130），消耗全部雷印；
  *               同时雷鼓震荡清除自身 110px 内敌弹。锁血闸门期间劈向最近的闸门目标。
- *   大招「雷霆万钧」 1.6 秒内 8 道天雷劈 Boss（共 160 伤），每道清除一条 34px 宽的竖向弹道，
+ *   大招「雷霆万钧」 1.6 秒内 8 道天雷劈 Boss（共 210 伤），每道清除一条 34px 宽的竖向弹道，
  *               释放瞬间清除自身 220px 内敌弹，全程无敌 1.6 秒。
  */
 (function (global) {
@@ -14610,24 +14646,24 @@ var STORM = {
   name: '鸣雷·岚',
   title: '雷鼓巫女',
   style: '游走叠印 · 落雷引爆',
-  speed: 300,
+  speed: 310,
   hitboxRadius: 4,
   hp: 10,
   palette: { primary: '#4FA3FF', secondary: '#F2EEFF', dark: '#161A3A', accent: '#FFE45C', glow: 'rgba(110,180,255,0.6)' },
   visual: '白羽织 + 靛蓝袴的巫女，背后一圈六面小太鼓（雷鼓环）缓缓旋转，鼓间跳着电弧；双手握鼓槌，槌头发金光。移动时身侧出现风痕，雷印满层时鼓面亮蓝。',
-  normal: { name: '雷针', type: 'needle', fireRate: 5, damage: 3.6, sideFrac: 0.35, desc: '每秒 5 发高速雷针，直线命中。风势中每发额外带 2 枚斜向风针（各 35% 伤害）。' },
-  active: { name: '落雷', cooldown: 10, baseDamage: 30, perMark: 6, maxMarks: 12, clearRadius: 110,
-    desc: '引落雷劈 Boss：30 + 6 × 雷印（满 12 层 102 伤），消耗雷印；雷鼓震荡清掉身边 110px 敌弹。锁血时劈最近的闸门目标。' },
+  normal: { name: '雷针', type: 'needle', fireRate: 5, damage: 4.4, sideFrac: 0.35, desc: '每秒 5 发高速雷针 × 4.4 伤，直线命中。风势中每发额外带 2 枚斜向风针（各 35% 伤害）。' },
+  active: { name: '落雷', cooldown: 8.5, baseDamage: 40, perMark: 7.5, maxMarks: 12, clearRadius: 110,
+    desc: '引落雷劈 Boss：40 + 7.5 × 雷印（满 12 层 130 伤），消耗雷印；雷鼓震荡清掉身边 110px 敌弹。锁血时劈最近的闸门目标。' },
   passives: [
     { name: '风势', desc: '持续移动 1 秒进入风势：普攻多 2 枚风针、移速 +8%；停下 0.5 秒解除。越敢走位，输出越高。' },
     { name: '引雷', desc: '雷针 / 风针命中 Boss 叠 1 层雷印（最多 12 层）；擦弹也叠 1 层，擦弹回能 ×1.3；3 秒没命中每秒 −2 层。' }
   ],
-  ult: { name: '雷霆万钧', damage: 160, strikes: 8, duration: 1.6, invuln: 1.6, clearRadius: 220,
-    desc: '1.6 秒内 8 道天雷劈 Boss（共 160 伤），每道清掉一条竖向弹道；释放瞬间清除身边 220px 敌弹，全程无敌。' },
+  ult: { name: '雷霆万钧', damage: 210, strikes: 8, duration: 1.6, invuln: 1.6, clearRadius: 220,
+    desc: '1.6 秒内 8 道天雷劈 Boss（共 210 伤），每道清掉一条竖向弹道；释放瞬间清除身边 220px 敌弹，全程无敌。' },
   tips: '边走边打保持风势，雷印叠满 12 层再放落雷；落雷的震荡能当小清屏用，被包围时提前放。',
   strengths: '走位越多伤害越高，主动技兼顾爆发与自保，擦弹叠印回能快。',
   weaknesses: '站桩时只有基础雷针，伤害偏低；落雷要攒层，过早放收益差；没有长时间无敌。',
-  sim: { normalDps: 18, uptimeFactor: 1.0, pressureSens: 1.05, weakApply: 1.0, grazeMult: 1.3, hitMult: 1.05 }
+  sim: { normalDps: 22, uptimeFactor: 1.0, pressureSens: 1.05, weakApply: 1.0, grazeMult: 1.3, hitMult: 1.05 }
 };
 
 if (global.CHARACTERS && global.CHARACTERS.push) {
@@ -17416,6 +17452,7 @@ function buildCharCards() {
   box.innerHTML = '';
   charCanvases = [];
   box.classList.toggle('six', L.length > 5);
+  box.classList.toggle('seven', L.length > 6);
   for (i = 0; i < L.length; i++) {
     c = L[i];
     col = (c.palette && c.palette.primary) || '#fff';
@@ -17425,7 +17462,7 @@ function buildCharCards() {
     el.setAttribute('data-id', c.id);
     var dps = c.sim ? (c.sim.normalDps + (c.sim.droneDps || 0)) : 25;
     el.innerHTML = '<canvas width="412" height="300"></canvas><div class="nm">' + c.name + '</div><div class="st">' + (c.style || '') + '</div>' +
-      '<div class="bars">' + statBar('速度', (c.speed - 180) / 170, col) + statBar('输出', dps / 38, col) + statBar('判定', 1 - (c.hitboxRadius - 3) / 3.5, col) + '</div>';
+      '<div class="bars">' + statBar('速度', (c.speed - 180) / 170, col) + statBar('输出', dps / 52, col) + statBar('判定', 1 - (c.hitboxRadius - 3) / 3.5, col) + '</div>';
     box.appendChild(el);
     cv = el.querySelector('canvas');
     charCanvases.push({ id: c.id, cv: cv, ctx: cv.getContext('2d') });
@@ -18052,7 +18089,7 @@ function hurtPlayer(dmg, src) {
   if (P.invuln > 0 || F.timeStop > 0) return false;
   if (F.SS && SSX().onHurt(F.SS, dmg, src)) { TME('block', { by: 'sub' }); return false; } /* 小技能：护盾 / 虚化 */
   if (F.C.id === 'chrono' && P.rewindCd <= 0) {
-    P.rewindCd = 40;
+    P.rewindCd = F.C.rewindCd || 40;
     var h = P.hist.length ? P.hist[0] : null;
     if (h) { P.x = h.x; P.y = h.y; }
     P.invuln = 1.0;
@@ -18071,6 +18108,7 @@ function hurtPlayer(dmg, src) {
     addText(P.x, P.y - 30, '坚甲', '#C9C1B6', 20); sparks(P.x, P.y, 14, '#ff9a4a'); F.shake = Math.max(F.shake, 0.2);
     au('sfx', 'hit'); return false;
   }
+  var cho = CH('onHurt'); if (cho && cho(NC_API, dmg, src)) { TME('block', { by: 'char' }); return false; } /* 角色自带减伤（梵钟·铎 钟甲） */
   P.hp -= dmg;
   P.invuln = F.ps.hurtInvuln || 3;
   P.hurtFlash = 0.25;
@@ -18627,7 +18665,7 @@ function updateFight(dt) {
   if (F.boss.hurt > 0) F.boss.hurt -= dt;
   if (F.shake > 0) F.shake -= dt;
   if (F.flashW > 0) F.flashW -= dt;
-  if (C.id === 'tank' && P.armor < (P.armorMax != null ? P.armorMax : 2)) { P.armorT += dt; if (P.armorT >= 30) { P.armor++; P.armorT = 0; addText(P.x, P.y - 34, '坚甲 +1', '#C9C1B6', 16); } }
+  if (C.id === 'tank' && P.armor < (P.armorMax != null ? P.armorMax : 2)) { P.armorT += dt; if (P.armorT >= (C.armorRegen || 30)) { P.armor++; P.armorT = 0; addText(P.x, P.y - 34, '坚甲 +1', '#C9C1B6', 16); } }
   P.histT += dt;
   if (P.histT >= 0.05) { P.histT = 0; P.hist.push({ x: P.x, y: P.y }); if (P.hist.length > 10) P.hist.shift(); }
 
@@ -19009,6 +19047,7 @@ function drawHUD(ctx, t) {
   if (F.C.id === 'chrono') info += P.rewindCd <= 0 ? '  回溯就绪' : '  回溯 ' + Math.ceil(P.rewindCd) + 's';
   var chi = CH('hudInfo'); if (chi) info += chi(NC_API);
   ctx.fillText(info, hx - 6, sy + (P.shields || P.armor ? 38 : 16));
+  var chd2 = CH('drawHud'); if (chd2) { try { chd2(NC_API, ctx, hx - 6, sy + (P.shields || P.armor ? 38 : 16) + 16, HPR * 25 - 4, t); } catch (eH) { if (DEBUG) console.warn(eH); } }
   ctx.restore(); ctx.save(); if (HK !== 1) { ctx.translate(HTX, 0); ctx.scale(HK, HK); ctx.translate(-HTX, 0); }
   /* 计时 */
   ctx.textAlign = 'right'; ctx.font = '800 30px "SF Mono",Menlo,monospace'; ctx.fillStyle = '#fff4d8';
@@ -19288,6 +19327,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 window.addEventListener('load', function () { boot(); layout(); });
 })();
+
 </script>
 </body>
 </html>
