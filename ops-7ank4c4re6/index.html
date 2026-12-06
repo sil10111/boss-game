@@ -1110,8 +1110,8 @@ if (TESTTAG && /^[a-z0-9-]{1,24}$/.test(TESTTAG)) LBNS = 'sjdm/lbtest/' + TESTTA
 var SALT = 'sj-lb-1|';
 var DIFFS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'n1', 'n2', 'n3'];
 var SUBN = { heal: '治疗', shield: '护盾', phase: '虚化', blink: '闪现', charge: '充能', disrupt: '干扰', weaken: '弱化', sprint: '疾风', berserk: '狂暴' };
-var BOSSES = { sakura: ['lantern'], tide: ['ray'], ember: ['eclipse'], lava: ['inferno', 'lavavalley'], venom: ['extra1'], frost: ['extra2'], cyber: ['omega'], steppe: ['khan'] };
-var MAPN = { sakura: '残月樱川', tide: '深海祭坛', ember: '熔核星殿', lava: '熔岩谷', venom: '翠蚀蛊林', frost: '霜魄冰渊', cyber: '霓虹矩阵', steppe: '烽燧古原' };
+var BOSSES = { sakura: ['lantern'], tide: ['ray'], ember: ['eclipse'], lava: ['inferno', 'lavavalley'], venom: ['extra1'], frost: ['extra2'], cyber: ['omega'], steppe: ['khan'], nano: ['nano', 'nano2'] };
+var MAPN = { sakura: '残月樱川', tide: '深海祭坛', ember: '熔核星殿', lava: '熔岩谷', venom: '翠蚀蛊林', frost: '霜魄冰渊', cyber: '霓虹矩阵', steppe: '烽燧古原', nano: '长夜残垣' };
 var DPS_CAP = 300;      /* 伤害倍率 1 时的理论 DPS 上限（模拟器完美玩家约 80，加强后 ≤ 130，留足余量） */
 var FIXED_PER_BOSS = 8; /* 每只 Boss 至少的固定耗时（入场 / 硬直 / 闸门），秒 */
 
@@ -1164,6 +1164,16 @@ function nickOk(s) {
 }
 
 /* ---------- 条目 ---------- */
+/* 玩家资料（昵称 + 成就）：保留消息 LBNS/u/<PID> = { v:1, p, n, a:[成就id], ts, k } */
+function profSum(o) { return fnv(SALT + ['u', o.p, o.n, (o.a || []).join(','), o.ts].join('|')); }
+function checkProf(o, pid) {
+  if (!o || o.v !== 1 || o.p !== pid || !/^[a-z0-9]{6,16}$/.test(o.p || '')) return '格式不对';
+  if (!nickOk(o.n).ok || !/^[\u4e00-\u9fa5A-Za-z0-9]{2,10}$/.test(o.n)) return '昵称不合规';
+  if (!Array.isArray(o.a) || o.a.length > 40 || o.a.some(function (x) { return typeof x !== 'string' || !/^[a-z0-9_]{1,24}$/.test(x); })) return '成就不对';
+  if (typeof o.ts !== 'number' || o.ts > Date.now() + 86400000) return '日期不对';
+  if (o.k !== profSum(o)) return '校验码不对';
+  return null;
+}
 function fnv(str) { var h = 0x811c9dc5, i; for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
 function sum(e) {
   if (e && e.co) return fnv(SALT + ['co', e.p, e.m, e.d, e.z, (e.ps || []).join(','), (e.ns || []).join(','), (e.cs || []).join(','), (e.ss || []).join(','), e.t, e.ts, e.ver, e.md || ''].join('|'));
@@ -1229,7 +1239,7 @@ function verifyHide(o) {
 function keyTopic(key) { var a = key.split('/'); return a.length === 3 ? LBNS + '/c/' + a[0] + '/' + a[1] + '/' + a[2].slice(1) : LBNS + '/b/' + key; }
 function entryKey(e) { return e.co ? e.m + '/' + e.d + '/c' + e.z : e.m + '/' + e.d; }
 window.LBCore = { LBNS: LBNS, DIFFS: DIFFS, SUBN: SUBN, MAPN: MAPN, TEAMN: TEAMN, diffKey: diffKey, diffParse: diffParse, diffLabel: diffLabel, boardMin: boardMin, coopBoardMin: coopBoardMin, teamKey: teamKey, keyTopic: keyTopic, entryKey: entryKey, bossesOf: bossesOf,
-  cleanNick: cleanNick, nickOk: nickOk, sum: sum, check: check, parseTopic: parseTopic, parseEntry: parseEntry, verifyHide: verifyHide, hideBody: hideBody, test: TESTTAG };
+  cleanNick: cleanNick, nickOk: nickOk, sum: sum, check: check, parseTopic: parseTopic, parseEntry: parseEntry, verifyHide: verifyHide, hideBody: hideBody, test: TESTTAG, profSum: profSum, checkProf: checkProf };
 if (window.TM_NO_AUTOSTART) return;
 
 /* ================= 游戏端 ================= */
@@ -1271,7 +1281,7 @@ if (TC && TC.MiniMQTT && !TC.MiniMQTT.prototype.unsubscribe) {
 }
 var cli = null, brokerIdx = 0, retryMs = 2000, retryT = null, subKey = null, want = false;
 function brokers() { return TC ? TC.CFG.brokers : []; }
-function needConn() { return want || queue.length > 0; }
+function needConn() { return want || queue.length > 0 || profDirty; }
 function connect() {
   if (cli || !TC || !window.WebSocket || !needConn()) return;
   var url = brokers()[brokerIdx % brokers().length];
@@ -1279,9 +1289,10 @@ function connect() {
   c.onconnect = function () {
     c.ok = true; stat.connected = true; stat.broker = url; retryMs = 2000;
     c.subscribe(LBNS + '/ctl/hide');
+    c.subscribe(LBNS + '/u/+');
     if (subKey) c.subscribe(keyTopic(subKey) + '/+');
     subTime = Date.now();
-    flushQueue(); render();
+    flushQueue(); pubProf(); render();
   };
   c.onmessage = onMsg;
   c.onclose = function () {
@@ -1311,6 +1322,7 @@ function onMsg(topic, payload) {
     verifyHide(o).then(function (ok) { if (ok && (!hideState || o.ts >= hideState.ts)) { hideState = o; LS.set(PFX + 'hide', o); applyHide(); render(); } });
     return;
   }
+  if (topic.indexOf(LBNS + '/u/') === 0) { onProf(topic.slice(LBNS.length + 3), payload); return; }
   var tp = parseTopic(topic); if (!tp) return;
   var b = boards[tp.key] || (boards[tp.key] = { entries: {}, at: 0, live: false });
   if (!payload) { delete b.entries[tp.p]; if (!tp.coop && tp.p === PID) { delete mine[tp.key]; LS.set(PFX + 'mine', mine); } }
@@ -1325,6 +1337,7 @@ function onMsg(topic, payload) {
         if (mine[tp.key] == null || e.t < mine[tp.key]) { mine[tp.key] = e.t; LS.set(PFX + 'mine', mine); }
       }
     } else if (tp.p === PID) {
+      fixMyName(tp.key, e);
       /* 服务器回送 = 上传确认 */
       for (var i = queue.length - 1; i >= 0; i--) if (!queue[i].co && queue[i].m === e.m && queue[i].d === e.d && queue[i].t >= e.t) { if (queue[i].k === e.k) stat.acks++; queue.splice(i, 1); }
       LS.set(PFX + 'queue', queue);
@@ -1377,6 +1390,41 @@ function flushQueue() {
 setInterval(function () { if (queue.length) { if (cli && cli.connected) flushQueue(); else connect(); } }, 30000);
 window.addEventListener('online', function () { if (queue.length) { clearTimeout(retryT); retryMs = 2000; connect(); } });
 setTimeout(function () { if (queue.length) connect(); }, 3000);
+/* ---------- 玩家资料：昵称同步 + 成就标记 ---------- */
+var profiles = LS.get(PFX + 'prof', {}) || {};   /* pid -> { n, a, ts } */
+var profDirty = !!LS.get(PFX + 'profDirty', false), profSaveT = null;
+function PF() { return window.Profile || null; }
+function myNick() { var P = PF(); return P && P.valid() ? P.get() : ''; }
+function myAch() { var P = PF(); return P ? P.ids() : []; }
+function onProf(pid, payload) {
+  if (!payload) { delete profiles[pid]; renderSoon(); return; }
+  var o = parseEntry(payload); if (!o || checkProf(o, pid)) return;
+  if (pid === PID) { if (myNick() && (o.n !== myNick() || o.a.join(',') !== myAch().join(','))) markProf(); return; }
+  var old = profiles[pid]; if (old && old.ts > o.ts) return;
+  profiles[pid] = { n: o.n, a: o.a, ts: o.ts };
+  clearTimeout(profSaveT); profSaveT = setTimeout(function () { LS.set(PFX + 'prof', profiles); }, 1000);
+  renderSoon();
+}
+function markProf() { profDirty = true; LS.set(PFX + 'profDirty', true); clearTimeout(retryT); retryMs = 2000; if (cli && cli.connected) pubProf(); else connect(); }
+function pubProf() {
+  if (!profDirty || !cli || !cli.connected) return;
+  var n = myNick(); if (!n) { profDirty = false; LS.set(PFX + 'profDirty', false); return; }
+  var o = { v: 1, p: PID, n: n, a: myAch(), ts: Date.now() }; o.k = profSum(o);
+  if (cli.publish(LBNS + '/u/' + PID, JSON.stringify(o), true)) {
+    profDirty = false; LS.set(PFX + 'profDirty', false);
+    /* 把自己在各榜上的旧记录换成新名字：逐个订阅「自己那一条」保留消息，收到后在 fixMyName 里重签重发 */
+    Object.keys(mine).forEach(function (key) { if (key.split('/').length === 2) { cli.subscribe(keyTopic(key) + '/' + PID); setTimeout(function () { if (cli && cli.connected && subKey !== key) cli.unsubscribe(keyTopic(key) + '/' + PID); }, 6000); } });
+  }
+}
+function fixMyName(key, e) {
+  var n = myNick(); if (!n || e.n === n || e.local) return;
+  var ne = {}; for (var k in e) ne[k] = e[k]; ne.n = n; ne.k = sum(ne);
+  var b = boards[key]; if (b) b.entries[PID] = ne;
+  if (cli && cli.connected) cli.publish(keyTopic(key) + '/' + PID, JSON.stringify(ne), true);
+}
+/* 显示用名字：优先用该玩家最新的资料昵称 */
+function dispName(pid, n) { if (pid === PID && myNick()) return myNick(); var p = profiles[pid]; return p && p.n ? p.n : n; }
+function marks(pid) { var P = PF(); if (!P) return ''; return P.marksOf(pid === PID ? myAch() : (profiles[pid] && profiles[pid].a) || []); }
 function submit(run, nick) {
   var e = { v: 1, n: nick, p: PID, m: run.map, d: run.dk, c: run.char, cn: run.cn || '', s: run.sub || '', sn: run.sn || '', t: run.ms,
     ver: String(window.BUILD_VERSION || 'dev').slice(0, 16), ts: Date.now(), h: run.hits | 0, g: run.grazes | 0, dev: (window.UILayout && window.UILayout.profile) || '' };
@@ -1483,6 +1531,7 @@ var CSS = '' +
 '#lbList{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(14,11,24,.9);border:1px solid rgba(255,255,255,.12);border-radius:16px;}' +
 '#lbList table{width:100%;border-collapse:collapse;font-size:19px;}' +
 '#lbList th{position:sticky;top:0;background:#1a1530;color:#a99cc0;font-weight:500;font-size:15px;text-align:left;padding:8px 12px;}' +
+'#lbList .pfmark{font-size:13px;}' +
 '#lbList td{padding:8px 12px;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;}' +
 '#lbList td.r{width:64px;text-align:center;font-weight:900;color:#cfc6e2;}#lbList td.tm{font-variant-numeric:tabular-nums;color:#fff;font-weight:800;text-align:right;}' +
 '#lbList th.tm{text-align:right;}' +
@@ -1530,7 +1579,7 @@ function build() {
   stage.appendChild(ov);
   var nk = document.createElement('div'); nk.id = 'lbNick';
   nk.innerHTML = '<div class="card"><h3>🏆 上传到排行榜？</h3><div class="info" id="lbNickInfo"></div>' +
-    '<input id="lbNickIn" type="text" maxlength="24" placeholder="输入昵称（最多 12 个字）" autocomplete="nickname" enterkeyhint="done">' +
+    '<input id="lbNickIn" type="text" maxlength="24" placeholder="2–10 个字：中文 / 字母 / 数字" autocomplete="nickname" enterkeyhint="done">' +
     '<div id="lbNickErr"></div>' +
     '<div class="row"><label><input type="checkbox" id="lbAuto"> 以后自动用这个昵称上传</label><button class="btn ghost" id="lbNickNo">这次不传</button><button class="btn primary" id="lbNickOk">上传</button></div>' +
     '<div class="small">昵称会公开显示在榜单上。上传内容：昵称、匿名玩家编号、角色、小技能、用时、版本、日期。</div></div>';
@@ -1604,7 +1653,7 @@ function render() {
     h = '<table class="co"><thead><tr><th>名次</th><th>队伍</th><th class="tm">用时</th><th class="c-date">日期</th></tr></thead><tbody>';
     top.forEach(function (e, i) {
       var d = new Date(e.ts), me = isMine(e), mem = '';
-      for (var j = 0; j < (e.ns || []).length; j++) mem += '<span class="mem' + (e.ps[j] === PID ? ' me' : '') + '"><b>' + esc(e.ns[j]) + '</b><i>' + esc((e.cns && e.cns[j]) || charName({ c: e.cs[j] })) + ((e.sns && e.sns[j]) ? ' · ' + esc(e.sns[j]) : '') + '</i></span>';
+      for (var j = 0; j < (e.ns || []).length; j++) mem += '<span class="mem' + (e.ps[j] === PID ? ' me' : '') + '"><b>' + esc(dispName(e.ps[j], e.ns[j])) + marks(e.ps[j]) + '</b><i>' + esc((e.cns && e.cns[j]) || charName({ c: e.cs[j] })) + ((e.sns && e.sns[j]) ? ' · ' + esc(e.sns[j]) : '') + '</i></span>';
       h += '<tr class="' + (i < 3 ? 'g' + (i + 1) : '') + (me ? ' me' : '') + '"><td class="r">' + (i + 1) + '</td><td class="team">' + mem + '</td><td class="tm">' + fmt(e.t) + '</td><td class="c-date">' + (d.getMonth() + 1) + '/' + d.getDate() + '</td></tr>';
     });
     h += '</tbody></table>';
@@ -1612,7 +1661,7 @@ function render() {
     h = '<table><thead><tr><th>名次</th><th>昵称</th><th>角色</th><th class="c-sub">小技能</th><th class="tm">用时</th><th class="c-date">日期</th></tr></thead><tbody>';
     top.forEach(function (e, i) {
       var d = new Date(e.ts);
-      h += '<tr class="' + (i < 3 ? 'g' + (i + 1) : '') + (e.p === PID ? ' me' : '') + '"><td class="r">' + (i + 1) + '</td><td class="nk">' + esc(e.n) + (e.p === PID ? '（我）' : '') + '</td><td>' + esc(charName(e)) + '</td><td class="c-sub">' + esc(e.sn || SUBN[e.s] || e.s || '—') + '</td><td class="tm">' + fmt(e.t) + '</td><td class="c-date">' + (d.getMonth() + 1) + '/' + d.getDate() + '</td></tr>';
+      h += '<tr class="' + (i < 3 ? 'g' + (i + 1) : '') + (e.p === PID ? ' me' : '') + '"><td class="r">' + (i + 1) + '</td><td class="nk">' + esc(dispName(e.p, e.n)) + marks(e.p) + (e.p === PID ? '（我）' : '') + '</td><td>' + esc(charName(e)) + '</td><td class="c-sub">' + esc(e.sn || SUBN[e.s] || e.s || '—') + '</td><td class="tm">' + fmt(e.t) + '</td><td class="c-date">' + (d.getMonth() + 1) + '/' + d.getDate() + '</td></tr>';
     });
     h += '</tbody></table>';
   }
@@ -1635,7 +1684,7 @@ function onResult(r) {
   var key = r.map + '/' + r.dk;
   if (why) { setResNote('本局不计入排行榜：' + esc(why), true); return; }
   if (mine[key] != null && mine[key] <= r.ms) { setResNote('排行榜：你在 <b>' + esc(mapName(r.map)) + ' · ' + diffLabel(r.dk) + '</b> 的最佳是 <b>' + fmt(mine[key]) + '</b>，这次没有刷新。'); return; }
-  var nick = LS.get('bg.lb.nick', ''), auto = LS.get('bg.lb.auto', false);
+  var nick = PF() ? myNick() : LS.get('bg.lb.nick', ''), auto = LS.get('bg.lb.auto', false);
   if (auto && nickOk(nick).ok) { submit(r, nickOk(nick).nick); setResNote('已用昵称「' + esc(nick) + '」上传到排行榜（' + fmt(r.ms) + '）'); return; }
   nickRun = r;
   $('lbNickInfo').innerHTML = esc(mapName(r.map)) + ' · ' + diffLabel(r.dk) + ' · ' + esc(r.cn || '') + '<br>通关用时 <b>' + fmt(r.ms) + '</b>' + (mine[key] != null ? '（之前最佳 ' + fmt(mine[key]) + '）' : '');
@@ -1645,9 +1694,14 @@ function onResult(r) {
 }
 function nickOk_() {
   var r = nickRun; if (!r) return;
-  var v = nickOk($('lbNickIn').value);
+  var v;
+  if (PF()) { /* 新规则：昵称走玩家资料（2–10 字、每天最多改 3 次） */
+    var raw = String($('lbNickIn').value || '').trim();
+    v = raw === myNick() ? { ok: true, nick: raw } : PF().set(raw);
+  } else v = nickOk($('lbNickIn').value);
   if (!v.ok) { $('lbNickErr').textContent = v.why; return; }
-  LS.set('bg.lb.nick', v.nick); LS.set('bg.lb.auto', !!$('lbAuto').checked);
+  if (!PF()) LS.set('bg.lb.nick', v.nick);
+  LS.set('bg.lb.auto', !!$('lbAuto').checked);
   nickRun = null; $('lbNick').classList.remove('on'); try { $('lbNickIn').blur(); } catch (e) {}
   submit(r, v.nick);
   setResNote('已上传：<b>' + esc(v.nick) + '</b> · ' + fmt(r.ms) + '　<span style="color:#a99cc0">（点「🏆 排行榜」看名次）</span>');
@@ -1657,6 +1711,7 @@ function nickNo() { nickRun = null; $('lbNick').classList.remove('on'); try { $(
 var started = false;
 function start() {
   if (started) return; started = true;
+  if (PF()) { PF().onChange(function () { markProf(); renderSoon(); }); if (myNick() && !LS.get(PFX + 'profAt', 0)) { LS.set(PFX + 'profAt', Date.now()); markProf(); } }
   injectButtons(); setInterval(injectButtons, 2000);
   setInterval(tick, 200);
 }
@@ -1665,7 +1720,8 @@ window.Leaderboard = {
   open: open, close: close, view: function () { return { map: view.map, dk: view.dk, z: view.z, key: viewKey() }; },
   submitCoop: submitCoop, envCheat: envCheat, pid: function () { return PID; },
   status: function () { return { pid: PID, ns: LBNS, connected: !!(cli && cli.connected), broker: stat.broker, sent: stat.sent, acks: stat.acks, queue: queue.length, mine: mine, lastRun: lastRun && { map: lastRun.map, dk: lastRun.dk, ms: lastRun.ms, win: lastRun.win, why: lastRun.why }, hidden: Object.keys(hidden) }; },
-  board: function (map, dk) { return sorted(map + '/' + dk); }
+  board: function (map, dk) { return sorted(map + '/' + dk); },
+  profiles: function () { return profiles; }, dispName: dispName, profDirty: function () { return profDirty; }
 };
 if (TESTTAG) window.Leaderboard._submit = function (r, nick) { submit(r, nick); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 1500); });
