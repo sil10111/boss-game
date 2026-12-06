@@ -83,7 +83,7 @@ tr.click{cursor:pointer}tr.click:hover{background:#1c1830}
   <section class="panel" id="feed"><h2>全部事件（实时）</h2><div class="log scroll" id="glog"></div></section>
   <section class="panel" id="sessions"><h2>最近对局 <span class="pill" id="sesCount">0</span><span style="font-size:12px;color:#a99cc0;font-weight:400">（服务器保留的玩家摘要 + 本机打开期间看到的对局；有录像的可点开回放）</span></h2><div class="scroll"><table><thead><tr><th>开始时间</th><th>玩家</th><th>设备</th><th>角色</th><th>小技能</th><th>地图 / Boss</th><th>难度</th><th>结果</th><th>时长</th><th>受伤</th><th>Boss 剩余</th></tr></thead><tbody id="sesBody"></tbody></table></div></section>
 </div>
-<div id="lbadm"><div class="top"><h2>🏆 排行榜管理</h2><span id="lbConn" class="pill">未连接</span>
+<div id="lbadm"><div class="top"><h2>🏆 排行榜管理</h2><span id="lbSrv" class="pill">自建服务器…</span> <span id="lbConn" class="pill">未连接</span>
   <label>地图 <select id="lbMap"><option value="">全部</option></select></label>
   <label>难度 <select id="lbDiff"><option value="">全部</option></select></label>
   <label>人数 <select id="lbTeam"><option value="">全部</option><option value="1">单人榜</option><option value="2">双人联机</option><option value="3">三人联机</option><option value="4">四人联机</option></select></label>
@@ -1081,6 +1081,44 @@ global.STEPPE_TIER = TIER;
 </script>
 <script>
 /**
+ * 三境弹幕 · 末日废城地图「长夜残垣」/ Boss「纳米组合体」数值层（ES2017 · 无模块，浏览器与 node 都可载入）
+ * 两幕：第一幕 纳米组合体·群（nano）→ 黑屏过场 → 第二幕 纳米组合体·孤（nano2）。两幕打完才算通关。
+ * 层级倍率 tier 1.45（霓虹矩阵 1.5 / 霜魄 1.4 / 烽燧 1.3），血量分摊 群 0.55 + 孤 0.75 = 1.30 → 总血量约为 1.89 只普通 Boss，全游戏最长的一战。
+ *   Boss 血量 ×tier×分摊、弹幕间隔 ÷tier、弹速 ×tier^0.75、闸门目标血量 ×tier，全部叠乘在共享难度参数（含噩梦 I/II/III）之上。
+ * 纳米散逸（子弹穿过 Boss）会损失输出时间 → 可输出时间系数 群 0.82 / 孤 0.84；狂暴基准按此放宽。详见 design/nano_map.md。
+ */
+(function (global) {
+'use strict';
+var TIER = 1.45;
+var T = global.NC_TIER || (global.NC_TIER = {});
+var S = global.NC_HP_SHARE || (global.NC_HP_SHARE = {});
+var M = global.NC_MAP_TIER || (global.NC_MAP_TIER = {});
+T.nano = TIER; T.nano2 = TIER; S.nano = 0.55; S.nano2 = 0.75; M.nano = TIER;
+if (global.BOSS_BALANCE) {
+  global.BOSS_BALANCE.nano = { id: 'nano', name: '纳米组合体·群', stun: 3.2, weakMult: 1.75, normalWeakMult: 1.2, enrage: 88, availability: 0.82 };
+  global.BOSS_BALANCE.nano2 = { id: 'nano2', name: '纳米组合体·孤', stun: 3.0, weakMult: 1.8, normalWeakMult: 1.25, enrage: 108, availability: 0.84 };
+}
+/* balance_new.js 未载入（测试 / 降级）时自己包一层血量倍率 */
+var _gbp = global.getBossParams;
+if (typeof _gbp === 'function' && !_gbp._nc && !_gbp._nn) {
+  var w = function (bossId) {
+    var r = _gbp.apply(this, arguments);
+    if ((bossId !== 'nano' && bossId !== 'nano2') || !r) return r;
+    r.maxHp = Math.round(r.maxHp * TIER * S[bossId]);
+    var fr = (global.BASE_RULES && global.BASE_RULES.stunThresholds) || [2 / 3, 1 / 3];
+    r.thresholds = fr.map(function (f) { return Math.round(r.maxHp * f); });
+    r.tier = TIER; r.hpShare = S[bossId];
+    return r;
+  };
+  w._nn = true;
+  global.getBossParams = w;
+}
+global.NANO_TIER = TIER;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/**
  * 三境弹幕 · 排行榜（每张地图 × 每个难度一个榜，按通关用时排名）
  * ES2017 · 无模块。依赖 code/telemetry.js 里的 window.TMCore（极简 MQTT 客户端 + 服务器列表）。
  *
@@ -1256,7 +1294,45 @@ var hideState = LS.get(PFX + 'hide', null);      /* 已验签的隐藏名单 */
 var hidden = {}; function applyHide() { hidden = {}; (hideState && hideState.hide || []).forEach(function (h) { hidden[h] = 1; }); }
 applyHide();
 var boards = {};  /* key -> { entries: {pid: e}, at: 时间, live: bool } */
-var stat = { connected: false, broker: '', sent: 0, acks: 0, err: '' };
+var stat = { connected: false, broker: '', sent: 0, acks: 0, err: '', srv: null, srvAt: 0 };
+
+/* ---------- 自建服务器（139.196.36.188 · /api/lb，SQLite）：主存储；公共 MQTT 保留消息只做后备 ----------
+ * 读：GET /lb?k=<榜单键> → 条目 + 玩家资料（昵称 / 成就，服务器按账号合并）+ 隐藏名单，逐条走 onMsg / onProf（与 MQTT 同一套校验）
+ * 写：POST /lb/submit（登录 → 令牌；游客 → 玩家 ID + 本机密钥），服务器回送当前最好成绩 = 上传确认 */
+function ACC() { return window.Account && window.Account.API && (!TESTTAG || qp('acctapi')) ? window.Account : null; }
+var srvBusy = {};
+function srvFetch(key) {
+  var A = ACC(); if (!A || srvBusy[key]) return;
+  srvBusy[key] = true;
+  A.api('/lb?k=' + encodeURIComponent(key)).then(function (r) {
+    srvBusy[key] = false;
+    if (!r.data || !r.data.ok) { stat.srv = r.status === 0 ? 'off' : 'err'; renderSoon(); return; }
+    stat.srv = 'ok'; stat.srvAt = Date.now();
+    var u = r.data.u || {}, p;
+    for (p in u) onProf(p, JSON.stringify(u[p]), true);
+    if (r.data.hide) onMsg(LBNS + '/ctl/hide', JSON.stringify(r.data.hide));
+    var b = boards[key] || (boards[key] = { entries: {}, at: 0, live: false }), seen = {};
+    srvMark = true;
+    try { (r.data.entries || []).forEach(function (x) { seen[x.s] = 1; onMsg(keyTopic(key) + '/' + x.s, JSON.stringify(x.e)); }); } finally { srvMark = false; }
+    /* 服务器上已删除的（后台删除）从本地缓存里去掉；本机待上传的不动 */
+    for (p in b.entries) if (!seen[p] && !b.entries[p].local && b.entries[p].srv) delete b.entries[p];
+    b.at = Date.now(); b.live = true; b.srv = true; saveCacheSoon(key); renderSoon();
+  });
+}
+function srvSubmit(e) {
+  var A = ACC(); if (!A) return;
+  A.api('/lb/submit', { e: e }, { auth: true }).then(function (r) {
+    if (!r.data || !r.data.ok) { if (r.status) stat.srvErr = r.data && r.data.why; return; }
+    stat.srv = 'ok'; stat.acks++;
+    onMsg(keyTopic(r.data.key) + '/' + r.data.s, JSON.stringify(r.data.e));
+    render();
+  });
+}
+function srvProf() {
+  var A = ACC(); if (!A || A.loggedIn()) return;
+  var n = myNick(); if (!n) return;
+  A.api('/prof', { n: n, a: myAch() }, { auth: true });
+}
 
 function fmt(ms) { var s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1310,10 +1386,12 @@ function watch(key) {
   if (subKey === key) return;
   if (cli && cli.connected && subKey) cli.unsubscribe(keyTopic(subKey) + '/+');
   subKey = key;
+  srvFetch(key);
   if (!boards[key]) { boards[key] = { entries: {}, at: 0, live: false }; var cache = LS.get(PFX + 'c.' + key, null); if (cache && cache.list) { cache.list.forEach(function (e) { boards[key].entries[e.p] = e; }); boards[key].at = cache.at; } }
   if (cli && cli.connected) { boards[key].live = false; cli.subscribe(keyTopic(key) + '/+'); subTime = Date.now(); }
   else connect();
 }
+var srvMark = false;
 function onMsg(topic, payload) {
   lastMsg = Date.now();
   if (topic === LBNS + '/ctl/hide') {
@@ -1329,6 +1407,7 @@ function onMsg(topic, payload) {
   else {
     var e = parseEntry(payload);
     if (!e || check(e, tp)) return;
+    if (srvMark) e.srv = 1;
     b.entries[tp.p] = e;
     if (tp.coop) {
       if (isMine(e)) {
@@ -1387,25 +1466,27 @@ function flushQueue() {
     })();
   });
 }
-setInterval(function () { if (queue.length) { if (cli && cli.connected) flushQueue(); else connect(); } }, 30000);
+setInterval(function () { if (queue.length) { queue.forEach(srvSubmit); if (cli && cli.connected) flushQueue(); else connect(); } }, 30000);
+setInterval(function () { if (want && subKey) srvFetch(subKey); }, 20000);
 window.addEventListener('online', function () { if (queue.length) { clearTimeout(retryT); retryMs = 2000; connect(); } });
-setTimeout(function () { if (queue.length) connect(); }, 3000);
+setTimeout(function () { if (queue.length) { queue.forEach(srvSubmit); connect(); } }, 3000);
 /* ---------- 玩家资料：昵称同步 + 成就标记 ---------- */
 var profiles = LS.get(PFX + 'prof', {}) || {};   /* pid -> { n, a, ts } */
 var profDirty = !!LS.get(PFX + 'profDirty', false), profSaveT = null;
 function PF() { return window.Profile || null; }
 function myNick() { var P = PF(); return P && P.valid() ? P.get() : ''; }
 function myAch() { var P = PF(); return P ? P.ids() : []; }
-function onProf(pid, payload) {
+function onProf(pid, payload, fromSrv) {
   if (!payload) { delete profiles[pid]; renderSoon(); return; }
   var o = parseEntry(payload); if (!o || checkProf(o, pid)) return;
+  if (pid === PID && fromSrv) return;
   if (pid === PID) { if (myNick() && (o.n !== myNick() || o.a.join(',') !== myAch().join(','))) markProf(); return; }
   var old = profiles[pid]; if (old && old.ts > o.ts) return;
   profiles[pid] = { n: o.n, a: o.a, ts: o.ts };
   clearTimeout(profSaveT); profSaveT = setTimeout(function () { LS.set(PFX + 'prof', profiles); }, 1000);
   renderSoon();
 }
-function markProf() { profDirty = true; LS.set(PFX + 'profDirty', true); clearTimeout(retryT); retryMs = 2000; if (cli && cli.connected) pubProf(); else connect(); }
+function markProf() { srvProf(); profDirty = true; LS.set(PFX + 'profDirty', true); clearTimeout(retryT); retryMs = 2000; if (cli && cli.connected) pubProf(); else connect(); }
 function pubProf() {
   if (!profDirty || !cli || !cli.connected) return;
   var n = myNick(); if (!n) { profDirty = false; LS.set(PFX + 'profDirty', false); return; }
@@ -1437,10 +1518,12 @@ function submit(run, nick) {
   if (!b.entries[PID] || b.entries[PID].t > e.t) { var lc = {}; for (var k2 in e) lc[k2] = e[k2]; lc.local = true; b.entries[PID] = lc; }
   if (mine[key] == null || e.t < mine[key]) { mine[key] = e.t; LS.set(PFX + 'mine', mine); }
   clearTimeout(retryT); retryMs = 2000;
+  srvSubmit(e);
   if (cli && cli.connected) flushQueue(); else connect();
 }
 
-function isMine(e) { return e.co ? (e.ps || []).indexOf(PID) >= 0 : e.p === PID; }
+function meP(p) { if (p === PID) return true; var A = ACC(); return !!(A && A.pids().indexOf(p) >= 0); }
+function isMine(e) { return e.co ? (e.ps || []).some(meP) : meP(e.p); }
 /* 联机成绩（房主调用）：run = { map, dk, ms, md }；team = [{ pid, nick, char, cn, sub, sn }]（含房主自己） */
 function submitCoop(run, team) {
   var z = team.length;
@@ -1461,6 +1544,7 @@ function submitCoop(run, team) {
   if (!b.entries[e.p] || b.entries[e.p].t > e.t) { var lc = {}; for (var k2 in e) lc[k2] = e[k2]; lc.local = true; b.entries[e.p] = lc; }
   if (mine[key] == null || e.t < mine[key]) { mine[key] = e.t; LS.set(PFX + 'mine', mine); }
   clearTimeout(retryT); retryMs = 2000;
+  srvSubmit(e);
   if (cli && cli.connected) flushQueue(); else connect();
   return { ok: true, key: key, entry: e };
 }
@@ -1622,6 +1706,7 @@ function open(map, dk, z) {
   if (dk && DIFFS.indexOf(dk) >= 0) view.dk = dk;
   if (z != null) view.z = Math.max(1, Math.min(4, z | 0 || 1));
   want = true;
+  if (subKey === viewKey()) srvFetch(subKey);
   $('lbov').classList.add('on');
   show();
 }
@@ -1642,8 +1727,9 @@ function renderSoon() { if (!rT) rT = setTimeout(function () { rT = null; render
 function render() {
   if (!built || !$('lbov').classList.contains('on')) return;
   var key = viewKey(), b = boards[key], list = sorted(key), co = view.z > 1;
-  var live = b && b.live && cli && cli.connected;
-  var stt = !TC ? '<i></i>排行榜不可用（缺少网络模块）' : live ? '<i class="ok"></i>实时' : (cli && cli.connected) ? '<i class="wait"></i>读取中…' : (cli ? '<i class="wait"></i>连接中…' : '<i></i>离线' + (b && b.at ? '（显示上次看到的榜单）' : ''));
+  var srvOk = stat.srv === 'ok' && b && b.srv;
+  var live = b && b.live && ((cli && cli.connected) || srvOk);
+  var stt = srvOk ? '<i class="ok"></i>实时 · 自建服务器' : !TC ? '<i></i>排行榜不可用（缺少网络模块）' : live ? '<i class="ok"></i>实时' : (cli && cli.connected) ? '<i class="wait"></i>读取中…' : (cli ? '<i class="wait"></i>连接中…' : '<i></i>离线' + (b && b.at ? '（显示上次看到的榜单）' : ''));
   if (TESTTAG) stt += ' · 测试榜 ' + esc(TESTTAG);
   $('lbSt').innerHTML = stt;
   $('lbBoard').innerHTML = '<b>' + esc(mapName(view.map)) + ' · ' + diffLabel(view.dk) + (co ? ' · ' + TEAMN[view.z] + '联机' : '') + '</b>　通关用时榜（前 20 名）' + (bossesOf(view.map).length > 1 ? '　· 两幕连打算一次通关' : '') + (co ? '　· Boss 血量 ×' + view.z + '，由房主上传' : '');
@@ -1721,7 +1807,7 @@ window.Leaderboard = {
   submitCoop: submitCoop, envCheat: envCheat, pid: function () { return PID; },
   status: function () { return { pid: PID, ns: LBNS, connected: !!(cli && cli.connected), broker: stat.broker, sent: stat.sent, acks: stat.acks, queue: queue.length, mine: mine, lastRun: lastRun && { map: lastRun.map, dk: lastRun.dk, ms: lastRun.ms, win: lastRun.win, why: lastRun.why }, hidden: Object.keys(hidden) }; },
   board: function (map, dk) { return sorted(map + '/' + dk); },
-  profiles: function () { return profiles; }, dispName: dispName, profDirty: function () { return profDirty; }
+  profiles: function () { return profiles; }, srv: function () { return { st: stat.srv, at: stat.srvAt, err: stat.srvErr || '' }; }, refresh: function () { if (subKey) srvFetch(subKey); }, dispName: dispName, profDirty: function () { return profDirty; }
 };
 if (TESTTAG) window.Leaderboard._submit = function (r, nick) { submit(r, nick); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 1500); });
@@ -2016,6 +2102,28 @@ function lbConnect() {
   c.connect();
 }
 var lbDirty = false;
+/* 自建服务器（主存储）：GET /api/lb/all 读全部记录；删除 / 隐藏用后台私钥签名后 POST，服务器验签 */
+var LB_API = (qp('acctapi') || 'https://139.196.36.188:8443/api').replace(/\/$/, ''), lbSrv = { ok: null, at: 0, stats: null };
+function lbSrvFetch() {
+  return fetch(LB_API + '/lb/all', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.ok) throw new Error('bad');
+    lbSrv.ok = true; lbSrv.at = Date.now(); lbSrv.stats = d.stats;
+    Object.keys(lbAll).forEach(function (t) { if (lbAll[t].srv) delete lbAll[t]; });
+    d.rows.forEach(function (x) {
+      var topic = LB.keyTopic(x.key) + '/' + x.s, tp = LB.parseTopic(topic); if (!tp) return;
+      lbAll[topic] = { topic: topic, tp: tp, e: x.e || {}, why: LB.check(x.e, tp), srv: true };
+    });
+    if (d.hide) LB.verifyHide(d.hide).then(function (ok) { if (ok && (!lbHide || d.hide.ts >= lbHide.ts)) { lbHide = d.hide; lbDirty = true; } });
+    lbDirty = true; lbSrvPill();
+  }).catch(function () { lbSrv.ok = false; lbSrvPill(); });
+}
+function lbSrvPill() { var el = $('lbSrv'); if (!el) return; el.className = 'pill ' + (lbSrv.ok ? 'ok' : 'bad'); el.textContent = lbSrv.ok ? '自建服务器 ✓ · ' + (lbSrv.stats ? lbSrv.stats.users + ' 个账号 / ' + lbSrv.stats.pids + ' 个玩家' : '') : '自建服务器连不上'; }
+function lbSignStr(str) { return lbSignKey().then(function (k) { return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k, new TextEncoder().encode(str)); }).then(function (sig) { return C.b64e(sig); }); }
+function lbSrvPost(path, o) { return fetch(LB_API + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(o) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, why: '连不上自建服务器' }; }); }
+function lbSrvDel(r) {
+  var key = r.tp.key, slot = r.tp.p, o = { v: 1, ts: Date.now(), op: 'del', key: key, slot: slot };
+  return lbSignStr(JSON.stringify(o)).then(function (sig) { o.sig = sig; return lbSrvPost('/admin/del', o); });
+}
 function lbHidden(tp, e) { var h = lbHide && lbHide.hide || []; if (h.indexOf(tp.p) >= 0 || (tp.coop && e && (e.ps || []).some(function (q) { return h.indexOf(q) >= 0; }))) return 'ban'; return h.indexOf(tp.key + '/' + tp.p) >= 0 ? 'hide' : ''; }
 function lbZ(r) { return r.tp.coop ? (r.tp.z | 0) : 1; }
 function lbFmt(ms) { var s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); }
@@ -2042,8 +2150,12 @@ function lbPublishHide(list) {
   var ts = Math.max(Date.now(), lbHide ? lbHide.ts + 1 : 0), o = { v: 1, ts: ts, hide: list };
   return lbSignKey().then(function (k) { return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k, new TextEncoder().encode(LB.hideBody(o))); }).then(function (sig) {
     o.sig = C.b64e(sig);
-    if (!lbc || !lbc.connected || !lbc.publish(LB.LBNS + '/ctl/hide', JSON.stringify(o), true)) { alert('没连上服务器，稍后再试'); return; }
-    lbHide = o; lbDirty = true;
+    var mq = !!(lbc && lbc.connected && lbc.publish(LB.LBNS + '/ctl/hide', JSON.stringify(o), true));
+    return lbSrvPost('/admin/hide', o).then(function (res) {
+      if (!res.ok && !mq) { alert('没连上服务器，稍后再试（' + (res.why || '') + '）'); return; }
+      if (!res.ok) alert('公共服务器已更新，但自建服务器失败：' + (res.why || ''));
+      lbHide = o; lbDirty = true;
+    });
   }).catch(function (e) { alert('签名失败：' + e.message); });
 }
 $('lbBody').addEventListener('click', function (ev) {
@@ -2051,7 +2163,9 @@ $('lbBody').addEventListener('click', function (ev) {
   var a = b.getAttribute('data-a'), r = lbAll[b.getAttribute('data-t')]; if (!r) return;
   var list = (lbHide && lbHide.hide || []).slice(), item = (a === 'ban' || a === 'unban') ? r.tp.p : r.tp.key + '/' + r.tp.p;
   var items = (r.tp.coop && (a === 'ban' || a === 'unban')) ? (r.e.ps || []).concat([r.tp.p]) : [item];
-  if (a === 'del') { if (!confirm('删除「' + (r.e.n || '?') + '」在 ' + (LB.MAPN[r.tp.m] || r.tp.m) + ' · ' + LB.diffLabel(r.tp.d) + ' 的成绩？')) return; if (lbc && lbc.connected) { lbc.publish(r.topic, '', true); delete lbAll[r.topic]; lbDirty = true; } else alert('没连上服务器'); return; }
+  if (a === 'del') { if (!confirm('删除「' + (r.e.n || '?') + '」在 ' + (LB.MAPN[r.tp.m] || r.tp.m) + ' · ' + LB.diffLabel(r.tp.d) + ' 的成绩？')) return; var mq = !!(lbc && lbc.connected && lbc.publish(r.topic, '', true));
+    lbSrvDel(r).then(function (res) { if (res.ok || mq) { delete lbAll[r.topic]; lbDirty = true; setTimeout(lbSrvFetch, 500); } if (!res.ok) alert((mq ? '公共服务器已删除，但' : '') + '自建服务器删除失败：' + (res.why || '')); });
+    return; }
   if (a === 'hide' || a === 'ban') { if (a === 'ban' && !confirm((r.tp.coop ? '封禁这支队伍的全部成员「' : '封禁玩家「') + (r.e.n || '?') + '」？' + (r.tp.coop ? '他们' : '他') + '所有榜单的成绩都会被隐藏。')) return; items.forEach(function (x) { if (list.indexOf(x) < 0) list.push(x); }); }
   else list = list.filter(function (x) { return items.indexOf(x) < 0; });
   lbPublishHide(list);
@@ -2062,7 +2176,7 @@ $('lbBody').addEventListener('click', function (ev) {
   for (k in LB.MAPN) ms.insertAdjacentHTML('beforeend', '<option value="' + k + '">' + LB.MAPN[k] + '</option>');
   LB.DIFFS.forEach(function (d) { ds.insertAdjacentHTML('beforeend', '<option value="' + d + '">' + LB.diffLabel(d) + '</option>'); });
   [ms, ds, $('lbTeam'), $('lbOnlyBad')].forEach(function (el) { el.addEventListener('change', lbRender); });
-  $('bLB').onclick = function () { $('lbadm').classList.add('on'); lbConnect(); lbRender(); };
+  $('bLB').onclick = function () { $('lbadm').classList.add('on'); lbConnect(); lbSrvFetch(); if (!lbSrv.t) lbSrv.t = setInterval(lbSrvFetch, 15000); lbRender(); };
   $('lbBack').onclick = function () { $('lbadm').classList.remove('on'); };
   setInterval(function () { if (lbDirty && $('lbadm').classList.contains('on')) { lbDirty = false; lbRender(); } }, 400);
 })();
