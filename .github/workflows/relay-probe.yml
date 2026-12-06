@@ -1,0 +1,15 @@
+name: relay-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            curl -sk -o /dev/null -w "8443 /mqtt code=%{http_code} connect=%{time_connect} tls=%{time_appconnect}\n" --max-time 10 https://139.196.36.188:8443/mqtt || echo "8443 fail"
+            curl -sk --max-time 10 https://139.196.36.188:8443/api/health || echo "api fail"; echo
+            timeout 10 bash -c 'exec 3<>/dev/tcp/139.196.36.188/22; head -c 40 <&3' || echo "ssh banner fail"; echo
+            curl -s -o /dev/null -w "port80 code=%{http_code}\n" --max-time 8 http://139.196.36.188/ || echo "80 fail"
+            sleep 5
+          done
